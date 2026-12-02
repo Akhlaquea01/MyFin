@@ -182,4 +182,39 @@ describe('budget rollover across skipped periods', () => {
 		expect(july.rolloverInAmount).toBe(0);
 		expect(july.plannedAmount).toBe(5_000_00);
 	});
+
+	it('creates one item when several screens ask for the same new period at once', async () => {
+		const budget = await makeBudget({ rolloverEnabled: true });
+		const july = new Date(2026, 6, 15);
+
+		// The unlock check, the Budgets page and the Dashboard all ask as the app opens.
+		const items = await Promise.all([
+			ensureCurrentBudgetItem(key, budget, july),
+			ensureCurrentBudgetItem(key, budget, july),
+			ensureCurrentBudgetItem(key, budget, july)
+		]);
+
+		expect(new Set(items.map((item) => item.id)).size).toBe(1);
+		expect(await BudgetItemRepository.listForBudget(key, budget.id)).toHaveLength(1);
+	});
+
+	it('removes the copies an older version left for one period, keeping the first', async () => {
+		const budget = await makeBudget();
+		const period = {
+			budgetId: budget.id,
+			periodStart: '2026-07-01',
+			periodEnd: '2026-07-31',
+			plannedAmount: 5_000_00,
+			actualAmount: 0,
+			rolloverInAmount: 0
+		};
+		const first = await BudgetItemRepository.create(key, period);
+		await new Promise((resolve) => setTimeout(resolve, 5));
+		await BudgetItemRepository.create(key, period);
+
+		const july = await ensureCurrentBudgetItem(key, budget, new Date(2026, 6, 15));
+
+		expect(july.id).toBe(first.id);
+		expect(await BudgetItemRepository.listForBudget(key, budget.id)).toHaveLength(1);
+	});
 });

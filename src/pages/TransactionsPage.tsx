@@ -88,8 +88,11 @@ const VIRTUALIZE_THRESHOLD = 200;
 const ROW_HEIGHT_PX = 49;
 const OVERSCAN_ROWS = 8;
 const VIEWPORT_HEIGHT_PX = 560;
+const MAX_ATTACHMENTS = 5;
 /** Settles a scroll gesture before querying attachment counts for the new window. */
 const ATTACHMENT_COUNT_DEBOUNCE_MS = 120;
+/** Lets a word be typed before the list is searched for it. */
+const FILTER_DEBOUNCE_MS = 300;
 
 /**
  * Folds a fresh count query into the existing map.
@@ -153,6 +156,10 @@ export function TransactionsPage() {
 		setSelectedTagIds([]);
 	}
 	const [savedViews, setSavedViews] = useState<SavedFilterView[]>([]);
+	const [savedViewsOpen, setSavedViewsOpen] = useState(false);
+	// Only the answer to the latest search is shown; an older, slower one must not replace it.
+	const searchRequestRef = useRef(0);
+	const dateRangeReversed = dateFrom !== '' && dateTo !== '' && dateFrom > dateTo;
 	const [saveViewOpen, setSaveViewOpen] = useState(false);
 	const [newViewName, setNewViewName] = useState('');
 	const [savingView, setSavingView] = useState(false);
@@ -190,36 +197,79 @@ export function TransactionsPage() {
 		);
 	}
 
-	async function refresh() {
+	/**
+	 * Reloads the list for the filters on screen. `resetScroll` is for a change of filters, where
+	 * the old position means nothing; after an edit or a delete the list stays where it was, so
+	 * fixing the fortieth row does not throw the user back to the first.
+	 */
+	async function refresh({ resetScroll = false }: { resetScroll?: boolean } = {}) {
+		const request = ++searchRequestRef.current;
 		setLoading(true);
 		try {
-			setAccounts(await AccountRepository.list(key));
-			setMerchants(await MerchantRepository.list(key));
-			setCategories(await CategoryRepository.list(key));
-			setTags(await TagRepository.listInUse(key));
-			setSavedViews(await SavedFilterViewRepository.list(key));
-			setTransactions(
-				await TransactionRepository.search(key, {
-					accountId: accountFilter || undefined,
-					dateFrom: dateFrom || undefined,
-					dateTo: dateTo || undefined,
-					freeText: freeText || undefined,
-					tagIds: selectedTagIds.length > 0 ? selectedTagIds : undefined
-				})
+			const [accountList, merchantList, categoryList, tagList, viewList, found] = await Promise.all(
+				[
+					AccountRepository.list(key),
+					MerchantRepository.list(key),
+					CategoryRepository.list(key),
+					TagRepository.listInUse(key),
+					SavedFilterViewRepository.list(key),
+					TransactionRepository.search(key, {
+						accountId: accountFilter || undefined,
+						dateFrom: dateFrom || undefined,
+						dateTo: dateTo || undefined,
+						freeText: freeText.trim() || undefined,
+						tagIds: selectedTagIds.length > 0 ? selectedTagIds : undefined
+					})
+				]
 			);
-			setScrollTop(0);
-			if (scrollerRef.current) scrollerRef.current.scrollTop = 0;
+			if (request !== searchRequestRef.current) return;
+			setAccounts(accountList);
+			setMerchants(merchantList);
+			setCategories(categoryList);
+			setTags(tagList);
+			setSavedViews(viewList);
+			setTransactions(found);
+			if (resetScroll) {
+				setScrollTop(0);
+				if (scrollerRef.current) scrollerRef.current.scrollTop = 0;
+			}
 		} catch (err) {
+			if (request !== searchRequestRef.current) return;
 			toast.error(err instanceof Error ? err.message : 'Could not load this page.');
 		} finally {
-			setLoading(false);
+			if (request === searchRequestRef.current) setLoading(false);
 		}
 	}
 
+	// The filters apply as they change. They used to wait for the Filter button, so clearing them,
+	// removing a tag chip or picking an account left the old rows under controls that no longer
+	// described them. Typing is debounced; the button and Enter still search at once.
+	const filterKey = [
+		accountFilter,
+		dateFrom,
+		dateTo,
+		freeText.trim(),
+		selectedTagIds.join(',')
+	].join('\u0000');
+	const appliedFilterKeyRef = useRef<string | null>(null);
 	useEffect(() => {
-		void refresh();
+		const first = appliedFilterKeyRef.current === null;
+		if (appliedFilterKeyRef.current === filterKey) return;
+		const handle = setTimeout(
+			() => {
+				appliedFilterKeyRef.current = filterKey;
+				void refresh({ resetScroll: true });
+			},
+			first ? 0 : FILTER_DEBOUNCE_MS
+		);
+		return () => clearTimeout(handle);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, []);
+	}, [filterKey]);
+
+	function searchNow() {
+		appliedFilterKeyRef.current = filterKey;
+		void refresh({ resetScroll: true });
+	}
 
 	// research.md §4: one bulk query for the currently-visible window of rows, never one
 	// query per row — stays proportional to viewport size, not total transaction count.
@@ -439,18 +489,7 @@ export function TransactionsPage() {
 		} else {
 			toast.success(`Applied view "${view.name}"`);
 		}
-
-		setLoading(true);
-		TransactionRepository.search(key, {
-			accountId: newAccountId || undefined,
-			dateFrom: newDateFrom || undefined,
-			dateTo: newDateTo || undefined,
-			freeText: newFreeText || undefined,
-			tagIds: newTagIds.length > 0 ? newTagIds : undefined
-		})
-			.then(setTransactions)
-			.catch(() => toast.error('Failed to apply filter view.'))
-			.finally(() => setLoading(false));
+		setSavedViewsOpen(false);
 	}
 
 	return (
@@ -473,7 +512,7 @@ export function TransactionsPage() {
 
 			<Card className="mb-6">
 				<CardContent className="flex flex-wrap items-end gap-3 pt-6">
-					<div className="flex flex-col gap-1.5">
+					<div className="flex w-full flex-col gap-1.5 sm:w-auto">
 						<Label htmlFor="tx-filter-account" className="text-xs text-muted-foreground">
 							Account
 						</Label>
@@ -481,7 +520,7 @@ export function TransactionsPage() {
 							value={accountFilter || '__all__'}
 							onValueChange={(v) => setAccountFilter(v === '__all__' ? '' : v)}
 						>
-							<SelectTrigger id="tx-filter-account" className="w-40">
+							<SelectTrigger id="tx-filter-account" className="w-full sm:w-40">
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
@@ -494,7 +533,7 @@ export function TransactionsPage() {
 							</SelectContent>
 						</Select>
 					</div>
-					<div className="flex flex-col gap-1.5">
+					<div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-none">
 						<Label htmlFor="tx-filter-from" className="text-xs text-muted-foreground">
 							From
 						</Label>
@@ -505,7 +544,7 @@ export function TransactionsPage() {
 							onChange={(e) => setDateFrom(e.target.value)}
 						/>
 					</div>
-					<div className="flex flex-col gap-1.5">
+					<div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-none">
 						<Label htmlFor="tx-filter-to" className="text-xs text-muted-foreground">
 							To
 						</Label>
@@ -516,7 +555,7 @@ export function TransactionsPage() {
 							onChange={(e) => setDateTo(e.target.value)}
 						/>
 					</div>
-					<div className="flex flex-col gap-1.5">
+					<div className="flex w-full flex-col gap-1.5 sm:w-auto">
 						<Label className="text-xs text-muted-foreground">Tags</Label>
 						<Popover
 							onOpenChange={(open) => {
@@ -524,7 +563,7 @@ export function TransactionsPage() {
 							}}
 						>
 							<PopoverTrigger asChild>
-								<Button variant="outline" className="w-40 justify-start">
+								<Button variant="outline" className="w-full justify-start sm:w-40">
 									<TagIcon />
 									{selectedTagIds.length > 0 ? `${selectedTagIds.length} selected` : 'All tags'}
 								</Button>
@@ -579,21 +618,29 @@ export function TransactionsPage() {
 							</PopoverContent>
 						</Popover>
 					</div>
-					<div className="flex flex-1 flex-col gap-1.5">
+					{/* Its own full row on a phone and a sensible minimum beside the other filters: as the
+					    last flexible item it used to be squeezed to a few characters wide. */}
+					<div className="flex w-full flex-col gap-1.5 sm:w-auto sm:min-w-56 sm:flex-1">
 						<Label htmlFor="tx-filter-search" className="text-xs text-muted-foreground">
-							Search (notes or tags)
+							Search
 						</Label>
 						<Input
 							id="tx-filter-search"
+							type="search"
+							enterKeyHint="search"
+							placeholder="Merchant, notes or tags"
 							value={freeText}
 							onChange={(e) => setFreeText(e.target.value)}
+							onKeyDown={(e) => {
+								if (e.key === 'Enter') searchNow();
+							}}
 						/>
 					</div>
-					<Button variant="secondary" onClick={() => void refresh()}>
+					<Button variant="secondary" onClick={searchNow}>
 						<Search /> Filter
 					</Button>
-					<div className="ml-auto flex gap-1.5">
-						<DropdownMenu>
+					<div className="flex gap-1.5 sm:ml-auto">
+						<DropdownMenu open={savedViewsOpen} onOpenChange={setSavedViewsOpen}>
 							<DropdownMenuTrigger asChild>
 								<Button variant="outline">
 									<Bookmark className="mr-2" /> Saved Views
@@ -611,28 +658,37 @@ export function TransactionsPage() {
 											className="group flex items-center justify-between rounded-sm px-2 py-1.5 hover:bg-accent"
 										>
 											<button
+												type="button"
 												className="mr-2 flex-1 truncate text-left text-sm"
 												onClick={() => applySavedView(view)}
 											>
 												{view.name}
 											</button>
-											<div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+											{/* Shown on hover with a mouse; always there on a touch screen, which has no
+											    hover, and whenever the keyboard is inside the row. */}
+											<div className="flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
 												<button
-													className="rounded p-1 hover:bg-muted"
+													type="button"
+													className="rounded p-1.5 hover:bg-muted"
 													onClick={() => {
+														setSavedViewsOpen(false);
 														setRenameViewName(view.name);
 														setRenamingView(view);
 													}}
-													aria-label="Rename"
+													aria-label={`Rename view ${view.name}`}
 												>
-													<Edit2 className="size-3 text-muted-foreground" />
+													<Edit2 className="size-3.5 text-muted-foreground" />
 												</button>
 												<button
-													className="rounded p-1 text-destructive hover:bg-muted"
-													onClick={() => void handleDeleteView(view.id)}
-													aria-label="Delete"
+													type="button"
+													className="rounded p-1.5 text-destructive hover:bg-muted"
+													onClick={() => {
+														setSavedViewsOpen(false);
+														void handleDeleteView(view.id);
+													}}
+													aria-label={`Remove view ${view.name}`}
 												>
-													<Trash2 className="size-3" />
+													<Trash2 className="size-3.5" />
 												</button>
 											</div>
 										</div>
@@ -645,6 +701,11 @@ export function TransactionsPage() {
 							<Save className="mr-2" /> Save View
 						</Button>
 					</div>
+					{dateRangeReversed && (
+						<p role="alert" className="w-full text-sm text-destructive">
+							The start date is after the end date, so nothing can match.
+						</p>
+					)}
 					{selectedTagIds.length > 0 && (
 						<div className="flex w-full flex-wrap gap-1.5">
 							{selectedTagIds.map((id) => (
@@ -664,7 +725,9 @@ export function TransactionsPage() {
 				</CardContent>
 			</Card>
 
-			{loading ? (
+			{/* "Loading…" only while there is nothing to show: swapping a list that is already on
+			    screen for the word, on every filter change, edit and delete, made the page blink. */}
+			{loading && transactions.length === 0 ? (
 				<p className="text-sm text-muted-foreground">Loading…</p>
 			) : transactions.length === 0 ? (
 				<Card className="border-dashed">
@@ -695,7 +758,18 @@ export function TransactionsPage() {
 					</CardContent>
 				</Card>
 			) : (
-				<Card>
+				<Card className={loading ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
+					{hasActiveFilters && (
+						<div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-sm text-muted-foreground">
+							<span aria-live="polite">
+								{transactions.length}{' '}
+								{transactions.length === 1 ? 'entry matches' : 'entries match'}
+							</span>
+							<Button variant="ghost" size="sm" onClick={clearAllFilters}>
+								<X /> Clear filters
+							</Button>
+						</div>
+					)}
 					<div
 						ref={scrollerRef}
 						className={isVirtualized ? 'overflow-y-auto' : undefined}
@@ -705,13 +779,13 @@ export function TransactionsPage() {
 						<Table>
 							<TableHeader>
 								<TableRow>
-									<TableHead>Date</TableHead>
+									<TableHead className="hidden sm:table-cell">Date</TableHead>
 									<TableHead>Description</TableHead>
-									<TableHead>Account</TableHead>
+									<TableHead className="hidden lg:table-cell">Account</TableHead>
 									<TableHead className="hidden md:table-cell">Category</TableHead>
 									<TableHead className="text-right">Amount</TableHead>
-									<TableHead className="w-12" />
-									<TableHead className="w-28" />
+									<TableHead className="w-10 px-0 sm:w-12 sm:px-2" />
+									<TableHead className="w-20 px-1 sm:w-28 sm:px-2" />
 								</TableRow>
 							</TableHeader>
 							<TableBody>
@@ -725,7 +799,7 @@ export function TransactionsPage() {
 										key={tx.id}
 										style={isVirtualized ? { height: ROW_HEIGHT_PX } : undefined}
 									>
-										<TableCell className="text-muted-foreground">
+										<TableCell className="hidden text-muted-foreground sm:table-cell">
 											{tx.date}
 											{tx.capture && (
 												<span
@@ -739,7 +813,7 @@ export function TransactionsPage() {
 												</span>
 											)}
 										</TableCell>
-										<TableCell className="w-full max-w-0">
+										<TableCell className="w-full max-w-0 min-w-28 sm:min-w-36">
 											<div className="flex min-w-0 items-center gap-2">
 												<span className="truncate" title={formatTransactionLabel(tx, merchants)}>
 													{formatTransactionLabel(tx, merchants)}
@@ -764,8 +838,15 @@ export function TransactionsPage() {
 													</Badge>
 												)}
 											</div>
+											{/* The date and account, for widths where their columns are hidden. Drawn from
+											    attributes so the text is not in the page twice. */}
+											<span
+												data-date={tx.date}
+												data-account={accountName(tx.accountId)}
+												className="block truncate text-xs text-muted-foreground before:content-[attr(data-date)] after:content-['_·_'_attr(data-account)] sm:before:content-none lg:hidden"
+											/>
 										</TableCell>
-										<TableCell className="text-muted-foreground">
+										<TableCell className="hidden text-muted-foreground lg:table-cell">
 											{accountName(tx.accountId)}
 											{tx.transferPairId && counterpartAccounts[tx.id] && (
 												<span className="ml-1 text-xs whitespace-nowrap">
@@ -785,7 +866,7 @@ export function TransactionsPage() {
 										>
 											{formatMoney(tx.amount)}
 										</TableCell>
-										<TableCell>
+										<TableCell className="px-0 sm:px-2">
 											<Button
 												variant="ghost"
 												size="icon"
@@ -804,8 +885,8 @@ export function TransactionsPage() {
 												)}
 											</Button>
 										</TableCell>
-										<TableCell>
-											<div className="flex items-center justify-end gap-1">
+										<TableCell className="px-1 sm:px-2">
+											<div className="flex items-center justify-end sm:gap-1">
 												<Button
 													variant="ghost"
 													size="icon-sm"
@@ -817,6 +898,7 @@ export function TransactionsPage() {
 												<Button
 													variant="ghost"
 													size="sm"
+													className="px-2 sm:px-3"
 													aria-label="Delete transaction"
 													onClick={() => remove(tx)}
 												>
@@ -956,8 +1038,13 @@ function AttachmentsDialog({
 
 	async function refreshAttachments() {
 		setLoading(true);
-		setAttachments(await AttachmentRepository.listForTransaction(key, transaction.id));
-		setLoading(false);
+		try {
+			setAttachments(await AttachmentRepository.listForTransaction(key, transaction.id));
+		} catch (err) {
+			toast.error(err instanceof Error ? err.message : 'Could not load the attachments.');
+		} finally {
+			setLoading(false);
+		}
 	}
 
 	useEffect(() => {
@@ -1053,11 +1140,16 @@ function AttachmentsDialog({
 							<Button
 								type="button"
 								variant="outline"
-								disabled={uploading || attachments.length >= 5}
+								disabled={uploading || attachments.length >= MAX_ATTACHMENTS}
 								onClick={() => fileInputRef.current?.click()}
 							>
 								<Plus /> {uploading ? 'Adding…' : 'Add attachment'}
 							</Button>
+							{attachments.length >= MAX_ATTACHMENTS && (
+								<p className="mt-1.5 text-xs text-muted-foreground">
+									An entry holds up to {MAX_ATTACHMENTS} receipts. Remove one to add another.
+								</p>
+							)}
 							<input
 								ref={fileInputRef}
 								type="file"

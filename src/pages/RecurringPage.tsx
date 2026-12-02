@@ -345,7 +345,7 @@ export function RecurringPage() {
 
 	return (
 		<div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-			<div className="mb-6 flex items-center justify-between">
+			<div className="mb-6 flex flex-wrap items-center justify-between gap-3">
 				<h1 className="text-2xl font-semibold tracking-tight">Recurring Finances</h1>
 				<div className="flex gap-2">
 					<Button variant="outline" asChild>
@@ -520,7 +520,9 @@ export function RecurringPage() {
 									</div>
 								)}
 								<DialogFooter>
-									<Button type="submit">{editing ? 'Save changes' : 'Add rule'}</Button>
+									<Button type="submit" disabled={form.formState.isSubmitting}>
+										{editing ? 'Save changes' : 'Add rule'}
+									</Button>
 								</DialogFooter>
 							</form>
 						</DialogContent>
@@ -579,7 +581,7 @@ export function RecurringPage() {
 							<div className="flex flex-col gap-2">
 								{visibleRules.map((rule) => (
 									<Card key={rule.id} className={!rule.isActive ? 'opacity-60' : undefined}>
-										<CardContent className="flex items-center justify-between pt-6">
+										<CardContent className="flex flex-col gap-3 pt-6 sm:flex-row sm:items-center sm:justify-between">
 											<div className="min-w-0">
 												<div className="flex flex-wrap items-center gap-2">
 													<p className="text-sm font-medium">
@@ -596,13 +598,13 @@ export function RecurringPage() {
 														: `day ${rule.dayOfPeriod}`}
 												</p>
 											</div>
-											<div className="flex items-center gap-3">
-												<div className="text-right">
+											<div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1">
+												<div className="mr-auto sm:mr-0 sm:text-right">
 													<span
 														className={
 															rule.amount < 0
-																? 'text-sm font-medium text-destructive'
-																: 'text-sm font-medium text-emerald-600'
+																? 'text-sm font-medium whitespace-nowrap text-destructive'
+																: 'text-sm font-medium whitespace-nowrap text-emerald-600'
 														}
 													>
 														{rule.amount < 0 ? '-' : '+'}

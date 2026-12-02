@@ -102,7 +102,7 @@ export function BudgetsPage() {
 		defaultValues: {
 			categoryId: '',
 			periodType: 'monthly',
-			amount: '0',
+			amount: '',
 			rolloverEnabled: false,
 			isSinkingFund: false,
 			rolloverMode: 'off'
@@ -307,6 +307,11 @@ export function BudgetsPage() {
 										/>
 									)}
 								/>
+								{form.formState.errors.categoryId && (
+									<p role="alert" className="text-sm text-destructive">
+										{form.formState.errors.categoryId.message}
+									</p>
+								)}
 							</div>
 							<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
 								<div className="flex flex-col gap-1.5">
@@ -338,6 +343,11 @@ export function BudgetsPage() {
 										step="0.01"
 										{...form.register('amount')}
 									/>
+									{form.formState.errors.amount && (
+										<p role="alert" className="text-sm text-destructive">
+											{form.formState.errors.amount.message}
+										</p>
+									)}
 								</div>
 							</div>
 							<div className="flex flex-col gap-1.5">
@@ -372,7 +382,9 @@ export function BudgetsPage() {
 								/>
 							</div>
 							<DialogFooter>
-								<Button type="submit">Add budget</Button>
+								<Button type="submit" disabled={form.formState.isSubmitting}>
+									Add budget
+								</Button>
 							</DialogFooter>
 						</form>
 					</DialogContent>
@@ -490,6 +502,11 @@ export function BudgetsPage() {
 									/>
 								)}
 							/>
+							{editForm.formState.errors.categoryId && (
+								<p role="alert" className="text-sm text-destructive">
+									{editForm.formState.errors.categoryId.message}
+								</p>
+							)}
 						</div>
 						<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
 							<div className="flex flex-col gap-1.5">
@@ -521,6 +538,11 @@ export function BudgetsPage() {
 									step="0.01"
 									{...editForm.register('amount')}
 								/>
+								{editForm.formState.errors.amount && (
+									<p role="alert" className="text-sm text-destructive">
+										{editForm.formState.errors.amount.message}
+									</p>
+								)}
 							</div>
 						</div>
 						<div className="flex flex-col gap-1.5">

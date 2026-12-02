@@ -1,6 +1,6 @@
 # MyFin — Engineering & QA Audit Log
 
-A dated record of three audits (sections 1–5, 6 and 7), kept as history: figures such as test counts
+A dated record of four audits (sections 1–5, 6, 7 and 8), kept as history: figures such as test counts
 and bundle sizes are those of the day they were written. For how the system is built see the
 [HLD](../architecture/HLD.md); for current open issues and decisions see [DECISIONS](DECISIONS.md).
 
@@ -246,3 +246,62 @@ when the whole suite runs in parallel and pass alone; this predates the audit.
    spread over 30: a few days of history cannot be stretched into a forecast by one large payment.
 2. **A sale does not record a realised gain**; the remaining holding's gain/loss is shown, the proceeds are
    money in the account.
+
+---
+
+## 8. Fourth audit — usability and screen defects (2026-11-15)
+
+Scope: the pages as a user meets them, read in code and walked through in the running app at desktop and
+phone width with the sample data loaded. `tsc`, ESLint and the 1,572 unit/integration tests were green
+before it started.
+
+### 8.1 Fixed
+
+- **U-01 (Medium) A budget could show and count twice.** "Find this period's item, create it if missing"
+  was not atomic, and the unlock check, Budgets, Categories and the variance report all run it. Two of
+  them asking for a period nobody had opened yet each created an item (reproduced: two November rows for
+  one budget, twice on the Dashboard, with a duplicate React key). Calls for one budget and period now run
+  one after another (`ensureBudgetItemForPeriod`), a period that already holds copies keeps the first and
+  drops the rest the next time it is read (`BudgetItemRepository.findForPeriod`), and `budgetPerformance`
+  lists a period once. Tests: `budgetRollover.test.ts`.
+- **U-02 (Medium) Five forms failed without saying why.** New/Edit budget, New liability, New/Edit goal
+  and Log a contribution had validation messages that were never rendered, so pressing the button on an
+  incomplete form did nothing visible. The messages are shown under their fields. Amounts that must be
+  positive start empty rather than at `0`.
+- **U-03 (Medium) A double press could record twice.** The submit buttons for a loan, a repayment, a
+  holding, a valuation, a purchase, a sale, a recurring rule, an auto-categorize rule, a budget, a
+  liability, a goal and a contribution stayed enabled while saving. They are disabled until the save ends.
+- **U-04 (Medium) Transactions filters.** "Clear filters" emptied the controls but not the list, which then
+  read "No transactions yet". Filters only applied on the Filter button, so removing a tag chip or picking
+  an account left stale rows. They now apply as they change (typing is debounced; Enter and the button
+  search at once), only the latest search's answer is shown, and a start date after the end date is said.
+- **U-05 (Medium) Search ignored the merchant**, the name the list shows for an entry. It matches the
+  merchant as well as notes and tags; the field is labelled "Search".
+- **U-06 (Low) Transactions layout.** The search box was squeezed to a few characters wide beside the other
+  filters, and on a phone the description was cut to one letter while the table still scrolled sideways.
+  The filters stack on a phone; the date and account fold under the description where their columns do not
+  fit, and the table fits 375 px. A filtered list says how many entries match. The list no longer blinks to
+  "Loading…" or jumps to the top after an edit or delete.
+- **U-07 (Low) Saved views.** Rename and delete were visible on mouse hover only, so unreachable by touch
+  or keyboard. They show on touch screens and on focus, are named for their view, and the menu closes
+  after a choice.
+- **U-08 (Low) Pages that could stay on "Loading…" for good** if a read failed: Savings Goals, People,
+  Budget vs. Actual and the Attachments dialog had no error handling (New Transaction and the search index
+  left an unhandled rejection). Each now reports the failure. Budget vs. Actual also ignores a superseded
+  request and explains an empty or reversed month range.
+- **U-09 (Low) Recurring on a phone.** A rule's row was one unbreakable line: the name wrapped a word at a
+  time under an overlapping amount. It stacks below `sm`.
+- **U-10 (Low) Small things.** New Transaction fills in the account when there is only one; split amounts
+  get the numeric keypad; the Attachments dialog says why "Add attachment" is disabled at five receipts.
+
+### 8.2 Seen, not changed
+
+- Sample data can only be tried by downloading the sample template and importing the file.
+- The storage warning banner takes a fifth of a phone screen until dismissed.
+- Deleting the last row of a long virtualized list keeps the scroll position but re-reads the whole ledger.
+
+### 8.3 Verification
+
+`npm run check` and ESLint clean; `npx vitest --run` 160 files / 1,574 tests; `npx playwright test`
+136 / 136 (desktop + mobile, 12.6 min). U-01, U-02, U-04, U-06 and U-09 were also checked by hand in the
+dev server at 375 px.

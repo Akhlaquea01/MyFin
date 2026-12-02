@@ -36,7 +36,12 @@ import {
 	parseMoneyOrZero,
 	formatMoney
 } from '../domain/shared/money';
-import { isoDateToLocalDate, localDateAsUtc, todayLocalISO } from '../domain/shared/dateMath';
+import {
+	isoDateToLocalDate,
+	isValidIsoDate,
+	localDateAsUtc,
+	todayLocalISO
+} from '../domain/shared/dateMath';
 import { useConfirm } from '../lib/confirm';
 
 // A goal can collect a contribution every month for years.
@@ -51,7 +56,7 @@ type GoalFormValues = z.infer<typeof goalSchema>;
 
 const contributionSchema = z.object({
 	amount: z.string().refine((v) => isNonZeroMoney(v), 'Enter a non-zero amount.'),
-	date: z.string().min(1)
+	date: z.string().refine(isValidIsoDate, 'Enter a valid date.')
 });
 type ContributionFormValues = z.infer<typeof contributionSchema>;
 
@@ -79,20 +84,25 @@ export function SavingsGoalsPage() {
 
 	const goalForm = useForm<GoalFormValues>({
 		resolver: zodResolver(goalSchema),
-		defaultValues: { name: '', targetAmount: '0', targetDate: '' }
+		defaultValues: { name: '', targetAmount: '', targetDate: '' }
 	});
 
 	async function refresh() {
 		setLoading(true);
-		const list = await SavingsGoalRepository.list(key);
-		setGoals(list);
-		const entries = await Promise.all(
-			list.map(
-				async (g) => [g.id, await GoalContributionRepository.listForGoal(key, g.id)] as const
-			)
-		);
-		setContributionsByGoal(Object.fromEntries(entries));
-		setLoading(false);
+		try {
+			const list = await SavingsGoalRepository.list(key);
+			const entries = await Promise.all(
+				list.map(
+					async (g) => [g.id, await GoalContributionRepository.listForGoal(key, g.id)] as const
+				)
+			);
+			setGoals(list);
+			setContributionsByGoal(Object.fromEntries(entries));
+		} catch (err) {
+			toast.error(err instanceof Error ? err.message : 'Could not load this page.');
+		} finally {
+			setLoading(false);
+		}
 	}
 
 	useEffect(() => {
@@ -102,7 +112,7 @@ export function SavingsGoalsPage() {
 
 	function openCreateDialog() {
 		setEditingGoal(null);
-		goalForm.reset({ name: '', targetAmount: '0', targetDate: '' });
+		goalForm.reset({ name: '', targetAmount: '', targetDate: '' });
 		setGoalDialogOpen(true);
 	}
 
@@ -119,14 +129,19 @@ export function SavingsGoalsPage() {
 	async function onSubmitGoal(values: GoalFormValues) {
 		const targetAmount = parseMoneyOrZero(values.targetAmount);
 		const targetDate = values.targetDate || null;
-		if (editingGoal) {
-			await SavingsGoalRepository.update(key, editingGoal.id, {
-				name: values.name,
-				targetAmount,
-				targetDate
-			});
-		} else {
-			await SavingsGoalRepository.create(key, { name: values.name, targetAmount, targetDate });
+		try {
+			if (editingGoal) {
+				await SavingsGoalRepository.update(key, editingGoal.id, {
+					name: values.name,
+					targetAmount,
+					targetDate
+				});
+			} else {
+				await SavingsGoalRepository.create(key, { name: values.name, targetAmount, targetDate });
+			}
+		} catch (err) {
+			toast.error(err instanceof Error ? err.message : 'Could not save this goal.');
+			return;
 		}
 		setGoalDialogOpen(false);
 		toast.success(editingGoal ? 'Goal updated' : 'Goal created');
@@ -171,6 +186,11 @@ export function SavingsGoalsPage() {
 							<div className="flex flex-col gap-1.5">
 								<Label htmlFor="goal-name">Name</Label>
 								<Input id="goal-name" {...goalForm.register('name')} />
+								{goalForm.formState.errors.name && (
+									<p role="alert" className="text-sm text-destructive">
+										{goalForm.formState.errors.name.message}
+									</p>
+								)}
 							</div>
 							<div className="flex flex-col gap-1.5">
 								<Label htmlFor="goal-target">Target amount</Label>
@@ -180,13 +200,20 @@ export function SavingsGoalsPage() {
 									step="0.01"
 									{...goalForm.register('targetAmount')}
 								/>
+								{goalForm.formState.errors.targetAmount && (
+									<p role="alert" className="text-sm text-destructive">
+										{goalForm.formState.errors.targetAmount.message}
+									</p>
+								)}
 							</div>
 							<div className="flex flex-col gap-1.5">
 								<Label htmlFor="goal-date">Target date (optional)</Label>
 								<Input id="goal-date" type="date" {...goalForm.register('targetDate')} />
 							</div>
 							<DialogFooter>
-								<Button type="submit">{editingGoal ? 'Save changes' : 'Add goal'}</Button>
+								<Button type="submit" disabled={goalForm.formState.isSubmitting}>
+									{editingGoal ? 'Save changes' : 'Add goal'}
+								</Button>
 							</DialogFooter>
 						</form>
 					</DialogContent>
@@ -254,7 +281,7 @@ function GoalCard({
 
 	const contribForm = useForm<ContributionFormValues>({
 		resolver: zodResolver(contributionSchema),
-		defaultValues: { amount: '0', date: todayISO() }
+		defaultValues: { amount: '', date: todayISO() }
 	});
 
 	const progress = computeGoalProgress({
@@ -275,7 +302,7 @@ function GoalCard({
 			toast.error(err instanceof Error ? err.message : 'Could not log contribution.');
 			return;
 		}
-		contribForm.reset({ amount: '0', date: todayISO() });
+		contribForm.reset({ amount: '', date: todayISO() });
 		setContribDialogOpen(false);
 		await onContributionsChanged();
 	}
@@ -371,6 +398,11 @@ function GoalCard({
 									step="0.01"
 									{...contribForm.register('amount')}
 								/>
+								{contribForm.formState.errors.amount && (
+									<p role="alert" className="text-sm text-destructive">
+										{contribForm.formState.errors.amount.message}
+									</p>
+								)}
 							</div>
 							<div className="flex flex-col gap-1.5">
 								<Label htmlFor={`contrib-date-${goal.id}`}>Date</Label>
@@ -380,9 +412,16 @@ function GoalCard({
 									max={todayISO()}
 									{...contribForm.register('date')}
 								/>
+								{contribForm.formState.errors.date && (
+									<p role="alert" className="text-sm text-destructive">
+										{contribForm.formState.errors.date.message}
+									</p>
+								)}
 							</div>
 							<DialogFooter>
-								<Button type="submit">Log contribution</Button>
+								<Button type="submit" disabled={contribForm.formState.isSubmitting}>
+									Log contribution
+								</Button>
 							</DialogFooter>
 						</form>
 					</DialogContent>

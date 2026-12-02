@@ -68,7 +68,16 @@ export const BudgetItemRepository = {
 	): Promise<BudgetItem | null> {
 		const rows = await db.budgetItems.where('budgetId').equals(budgetId).toArray();
 		const items = await decryptRows<BudgetItemRow, BudgetItem>(key, rows);
-		return items.find((item) => item.periodStart === periodStart) ?? null;
+		const matches = items
+			.filter((item) => item.periodStart === periodStart)
+			.sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
+		// A period must have one item. Older versions could create two when two screens asked for
+		// the same new period at once; the first one made is kept and the copies are removed here,
+		// so a ledger that already holds them repairs itself the next time the period is read.
+		if (matches.length > 1) {
+			await db.budgetItems.bulkDelete(matches.slice(1).map((item) => item.id));
+		}
+		return matches[0] ?? null;
 	},
 
 	async create(

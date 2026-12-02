@@ -325,13 +325,18 @@ export function AppShell() {
 	const [paletteOpen, setPaletteOpen] = useState(false);
 
 	async function refreshSearchIndex() {
-		const key = getEncryptionKey();
-		const [transactions, merchants, accounts] = await Promise.all([
-			TransactionRepository.listRecent(key, SEARCH_INDEX_TRANSACTION_LIMIT),
-			MerchantRepository.list(key),
-			AccountRepository.list(key)
-		]);
-		setSearchIndex(buildSearchIndex(transactions, merchants, accounts));
+		try {
+			const key = getEncryptionKey();
+			const [transactions, merchants, accounts] = await Promise.all([
+				TransactionRepository.listRecent(key, SEARCH_INDEX_TRANSACTION_LIMIT),
+				MerchantRepository.list(key),
+				AccountRepository.list(key)
+			]);
+			setSearchIndex(buildSearchIndex(transactions, merchants, accounts));
+		} catch (err) {
+			// Search keeps whatever it last had; the page the user is on is unaffected.
+			console.warn('[AppShell] search index refresh failed', err);
+		}
 	}
 
 	useEffect(() => {

@@ -258,6 +258,11 @@ export function LiabilitiesPage() {
 								<div className="flex flex-col gap-1.5">
 									<Label htmlFor="liability-name">Name</Label>
 									<Input id="liability-name" {...form.register('name')} />
+									{form.formState.errors.name && (
+										<p role="alert" className="text-sm text-destructive">
+											{form.formState.errors.name.message}
+										</p>
+									)}
 								</div>
 								<div className="flex flex-col gap-1.5">
 									<Label htmlFor="liability-type">Type</Label>
@@ -288,9 +293,16 @@ export function LiabilitiesPage() {
 										step="0.01"
 										{...form.register('outstandingBalance')}
 									/>
+									{form.formState.errors.outstandingBalance && (
+										<p role="alert" className="text-sm text-destructive">
+											{form.formState.errors.outstandingBalance.message}
+										</p>
+									)}
 								</div>
 								<DialogFooter>
-									<Button type="submit">Add liability</Button>
+									<Button type="submit" disabled={form.formState.isSubmitting}>
+										Add liability
+									</Button>
 								</DialogFooter>
 							</form>
 						)}

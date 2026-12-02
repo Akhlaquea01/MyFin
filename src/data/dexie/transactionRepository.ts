@@ -10,6 +10,7 @@ import {
 import { encryptRow, getDecrypted, decryptRows } from './encryptedTable';
 import { nullableIdIndex } from './indexable';
 import { TagRepository } from './tagRepository';
+import { MerchantRepository } from './merchantRepository';
 import { isValidIsoDate } from '../../domain/shared/dateMath';
 import {
 	normalizeTagText,
@@ -626,9 +627,20 @@ export const TransactionRepository = {
 				names.push(name);
 				tagNamesByTx.set(row.transactionId, names);
 			}
-			transactions = transactions.filter((tx) =>
-				transactionMatchesFreeText(tx.notes, tagNamesByTx.get(tx.id) ?? [], needle)
+			// The merchant is the name the ledger shows for an entry, so a search that looked only at
+			// notes and tags found nothing for "Swiggy" on a list full of Swiggy rows.
+			const merchantNameById = new Map(
+				(await MerchantRepository.list(key)).map((m) => [m.id, m.name])
 			);
+			transactions = transactions.filter((tx) => {
+				const merchantName = tx.merchantId ? merchantNameById.get(tx.merchantId) : undefined;
+				const names = tagNamesByTx.get(tx.id) ?? [];
+				return transactionMatchesFreeText(
+					tx.notes,
+					merchantName ? [...names, merchantName] : names,
+					needle
+				);
+			});
 		}
 
 		return sortNewestFirst(transactions);

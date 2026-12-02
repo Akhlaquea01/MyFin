@@ -405,7 +405,9 @@ export function InvestmentsPage() {
 								</div>
 							</div>
 							<DialogFooter>
-								<Button type="submit">Add holding</Button>
+								<Button type="submit" disabled={holdingForm.formState.isSubmitting}>
+									Add holding
+								</Button>
 							</DialogFooter>
 						</form>
 					</DialogContent>
@@ -620,7 +622,9 @@ export function InvestmentsPage() {
 							/>
 						</div>
 						<DialogFooter>
-							<Button type="submit">Save</Button>
+							<Button type="submit" disabled={valuationForm.formState.isSubmitting}>
+								Save
+							</Button>
 						</DialogFooter>
 					</form>
 				</DialogContent>
@@ -696,7 +700,9 @@ export function InvestmentsPage() {
 							change the holding only.
 						</p>
 						<DialogFooter>
-							<Button type="submit">Record purchase</Button>
+							<Button type="submit" disabled={purchaseForm.formState.isSubmitting}>
+								Record purchase
+							</Button>
 						</DialogFooter>
 					</form>
 				</DialogContent>
@@ -762,7 +768,11 @@ export function InvestmentsPage() {
 							change the holding only.
 						</p>
 						<DialogFooter>
-							<Button type="submit" variant="destructive">
+							<Button
+								type="submit"
+								variant="destructive"
+								disabled={saleForm.formState.isSubmitting}
+							>
 								Record sale
 							</Button>
 						</DialogFooter>

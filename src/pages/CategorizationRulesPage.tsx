@@ -494,7 +494,9 @@ export function CategorizationRulesPage() {
 								<Input id="rule-tags" {...form.register('tagsInput')} />
 							</div>
 							<DialogFooter>
-								<Button type="submit">{editingRule ? 'Save changes' : 'Add rule'}</Button>
+								<Button type="submit" disabled={form.formState.isSubmitting}>
+									{editingRule ? 'Save changes' : 'Add rule'}
+								</Button>
 							</DialogFooter>
 						</form>
 					</DialogContent>
