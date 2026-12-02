@@ -134,7 +134,7 @@ test.describe('Tag filtering & search', () => {
 		await addTransaction(page, { account: 'Checking', amount: '500', tags: 'trip:japan' });
 		await addTransaction(page, { account: 'Checking', amount: '300', notes: 'Groceries run' });
 
-		await page.getByLabel('Search (notes or tags)').fill('japan');
+		await page.getByLabel('Search', { exact: true }).fill('japan');
 		await page.getByRole('button', { name: 'Filter', exact: true }).click();
 
 		await expect(page.getByRole('row', { name: /500\.00/ })).toBeVisible();

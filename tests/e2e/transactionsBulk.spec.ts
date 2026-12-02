@@ -59,19 +59,19 @@ test('filters by amount, rejects a bad amount, and keeps the range in a saved vi
 	await expect(row(page, 'Dinner')).toHaveCount(1);
 
 	await page.getByLabel('Min amount').fill('400');
-	await page.getByRole('button', { name: 'Filter' }).click();
+	await page.getByRole('button', { name: 'Filter', exact: true }).click();
 	await expect(row(page, 'Dinner')).toHaveCount(0);
 	await expect(row(page, 'Fuel')).toHaveCount(1);
 	await expect(row(page, 'Rent')).toHaveCount(1);
 
 	await page.getByLabel('Max amount').fill('500');
-	await page.getByRole('button', { name: 'Filter' }).click();
+	await page.getByRole('button', { name: 'Filter', exact: true }).click();
 	await expect(row(page, 'Rent')).toHaveCount(0);
 	await expect(row(page, 'Fuel')).toHaveCount(1);
 
 	// Something that is not an amount is reported, and the list is left alone.
 	await page.getByLabel('Min amount').fill('abc');
-	await page.getByRole('button', { name: 'Filter' }).click();
+	await page.getByRole('button', { name: 'Filter', exact: true }).click();
 	await expect(page.getByText('Enter the minimum amount as a number')).toBeVisible();
 	await expect(row(page, 'Fuel')).toHaveCount(1);
 	await page.getByLabel('Min amount').fill('400');
@@ -84,7 +84,7 @@ test('filters by amount, rejects a bad amount, and keeps the range in a saved vi
 
 	await page.getByLabel('Min amount').fill('');
 	await page.getByLabel('Max amount').fill('');
-	await page.getByRole('button', { name: 'Filter' }).click();
+	await page.getByRole('button', { name: 'Filter', exact: true }).click();
 	await expect(row(page, 'Dinner')).toHaveCount(1);
 	await expect(row(page, 'Rent')).toHaveCount(1);
 

@@ -137,13 +137,20 @@ export function NewTransactionPage() {
 	useUnsavedChanges(form.formState.isDirty && !form.formState.isSubmitting);
 
 	useEffect(() => {
-		void Promise.all([AccountRepository.list(key, false), CategoryRepository.list(key)]).then(
-			([accts, cats]) => {
+		void Promise.all([AccountRepository.list(key, false), CategoryRepository.list(key)])
+			.then(([accts, cats]) => {
 				setAccounts(accts);
 				setCategories(cats);
 				setAccountsLoaded(true);
-			}
-		);
+				// With a single account there is nothing to choose between, so it is filled in. With
+				// several, the user still picks: guessing "the first one" files money in the wrong place.
+				if (accts.length === 1 && !form.getValues('accountId')) {
+					form.setValue('accountId', accts[0].id);
+				}
+			})
+			.catch((err: unknown) => {
+				toast.error(err instanceof Error ? err.message : 'Could not load your accounts.');
+			});
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 
@@ -469,6 +476,7 @@ export function NewTransactionPage() {
 									/>
 									<Input
 										className="w-28"
+										inputMode="decimal"
 										placeholder="Amount"
 										{...form.register(`splits.${i}.amountInput`)}
 									/>

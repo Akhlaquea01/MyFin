@@ -102,30 +102,33 @@ export function PeoplePage() {
 
 	async function refresh() {
 		setLoading(true);
-		const [peopleList, accountList] = await Promise.all([
-			PersonRepository.list(key),
-			AccountRepository.list(key, false)
-		]);
-		setPeople(peopleList);
-		setAccounts(accountList);
-
-		const loanEntries = await Promise.all(
-			peopleList.map(
-				async (p) => [p.id, await PersonLoanRepository.listForPerson(key, p.id)] as const
-			)
-		);
-		const loansMap = Object.fromEntries(loanEntries);
-		setLoansByPerson(loansMap);
-
-		const allLoans = Object.values(loansMap).flat();
-		const repaymentEntries = await Promise.all(
-			allLoans.map(
-				async (l) => [l.id, await LoanRepaymentRepository.listForLoan(key, l.id)] as const
-			)
-		);
-		setRepaymentsByLoan(Object.fromEntries(repaymentEntries));
-
-		setLoading(false);
+		try {
+			const [peopleList, accountList] = await Promise.all([
+				PersonRepository.list(key),
+				AccountRepository.list(key, false)
+			]);
+			const loanEntries = await Promise.all(
+				peopleList.map(
+					async (p) => [p.id, await PersonLoanRepository.listForPerson(key, p.id)] as const
+				)
+			);
+			const loansMap = Object.fromEntries(loanEntries);
+			const allLoans = Object.values(loansMap).flat();
+			const repaymentEntries = await Promise.all(
+				allLoans.map(
+					async (l) => [l.id, await LoanRepaymentRepository.listForLoan(key, l.id)] as const
+				)
+			);
+			// Set together, once everything is read, so the page never shows people without their loans.
+			setPeople(peopleList);
+			setAccounts(accountList);
+			setLoansByPerson(loansMap);
+			setRepaymentsByLoan(Object.fromEntries(repaymentEntries));
+		} catch (err) {
+			toast.error(err instanceof Error ? err.message : 'Could not load this page.');
+		} finally {
+			setLoading(false);
+		}
 	}
 
 	useEffect(() => {
@@ -287,7 +290,9 @@ export function PeoplePage() {
 								<Input id="loan-notes" {...loanForm.register('notes')} />
 							</div>
 							<DialogFooter>
-								<Button type="submit">Record loan</Button>
+								<Button type="submit" disabled={loanForm.formState.isSubmitting}>
+									Record loan
+								</Button>
 							</DialogFooter>
 						</form>
 					</DialogContent>
@@ -781,7 +786,9 @@ function LoanRow({
 									/>
 								</div>
 								<DialogFooter>
-									<Button type="submit">Log repayment</Button>
+									<Button type="submit" disabled={repayForm.formState.isSubmitting}>
+										Log repayment
+									</Button>
 								</DialogFooter>
 							</form>
 						</DialogContent>

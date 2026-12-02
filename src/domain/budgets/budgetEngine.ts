@@ -219,10 +219,37 @@ async function computeRolloverIn(
  * Generalized from the original `ensureCurrentBudgetItem` (spec 016, FR-010/011) to accept
  * any reference date, enabling month-wise history navigation and correct import recomputation.
  */
-export async function ensureBudgetItemForPeriod(
+export function ensureBudgetItemForPeriod(
 	key: CryptoKey,
 	budget: Budget,
 	referenceDate: Date = new Date()
+): Promise<BudgetItem> {
+	// "Look for the item, create it if missing" is not atomic, and several callers run it at once
+	// (the unlock check, the Budgets and Categories pages, the variance report). Two of them asking
+	// for a period nobody had opened yet both found nothing and both created an item, so the budget
+	// showed twice on the Dashboard and counted twice in reports. Calls for the same budget and
+	// period therefore run one after another; the app only ever runs in one tab (singleInstance.ts),
+	// so an in-memory queue is enough.
+	const { periodStart } = getCurrentPeriodRange(budget.periodType, referenceDate);
+	const slot = `${budget.id}|${periodStart}`;
+	const previous = ensureQueue.get(slot) ?? Promise.resolve();
+	const run = previous
+		.catch(() => undefined)
+		.then(() => ensureBudgetItemUnqueued(key, budget, referenceDate));
+	ensureQueue.set(slot, run);
+	const release = () => {
+		if (ensureQueue.get(slot) === run) ensureQueue.delete(slot);
+	};
+	void run.then(release, release);
+	return run;
+}
+
+const ensureQueue = new Map<string, Promise<unknown>>();
+
+async function ensureBudgetItemUnqueued(
+	key: CryptoKey,
+	budget: Budget,
+	referenceDate: Date
 ): Promise<BudgetItem> {
 	const { periodStart, periodEnd } = getCurrentPeriodRange(budget.periodType, referenceDate);
 	const existing = await BudgetItemRepository.findForPeriod(key, budget.id, periodStart);

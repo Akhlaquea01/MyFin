@@ -344,8 +344,12 @@ export async function budgetPerformance(
 
 	const results: BudgetPerformanceItem[] = [];
 	for (const [index, budget] of budgets.entries()) {
+		const seenPeriods = new Set<string>();
 		for (const item of itemsPerBudget[index]) {
 			if (item.periodEnd < dateFrom || item.periodStart > dateTo) continue;
+			// A period has one item; a copy left by an older version must not show the budget twice.
+			if (seenPeriods.has(item.periodStart)) continue;
+			seenPeriods.add(item.periodStart);
 			results.push({
 				budgetId: budget.id,
 				categoryId: budget.categoryId,

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BarChart3 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Badge } from '../components/ui/badge';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
@@ -47,6 +48,8 @@ function currentMonth(): string {
 	return todayLocalISO().slice(0, 7);
 }
 
+const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
 function monthsBetweenInclusive(from: string, to: string): string[] {
 	const [fy, fm] = from.split('-').map(Number);
 	const [ty, tm] = to.split('-').map(Number);
@@ -80,15 +83,34 @@ export function BudgetVarianceReportPage() {
 
 	const categoryNameById = useMemo(() => buildCategoryLabels(categories), [categories]);
 
+	// Only the answer to the latest request is shown: stepping the month quickly could otherwise
+	// leave an earlier, slower report on screen under the newer dates.
+	const requestRef = useRef(0);
+	const rangeIncomplete = !MONTH_PATTERN.test(fromMonth) || !MONTH_PATTERN.test(toMonth);
+	const rangeReversed = !rangeIncomplete && fromMonth > toMonth;
+
 	async function refresh() {
+		const request = ++requestRef.current;
+		if (rangeIncomplete || rangeReversed) {
+			setRows([]);
+			setLoading(false);
+			return;
+		}
 		setLoading(true);
-		const [cats, results] = await Promise.all([
-			CategoryRepository.list(key),
-			computeVarianceReport(key, monthsBetweenInclusive(fromMonth, toMonth))
-		]);
-		setCategories(cats);
-		setRows(results);
-		setLoading(false);
+		try {
+			const [cats, results] = await Promise.all([
+				CategoryRepository.list(key),
+				computeVarianceReport(key, monthsBetweenInclusive(fromMonth, toMonth))
+			]);
+			if (request !== requestRef.current) return;
+			setCategories(cats);
+			setRows(results);
+		} catch (err) {
+			if (request !== requestRef.current) return;
+			toast.error(err instanceof Error ? err.message : 'Could not load this report.');
+		} finally {
+			if (request === requestRef.current) setLoading(false);
+		}
 	}
 
 	useEffect(() => {
@@ -136,7 +158,11 @@ export function BudgetVarianceReportPage() {
 			) : sortedRows.length === 0 ? (
 				<Card className="border-dashed">
 					<CardContent className="py-10 text-center text-sm text-muted-foreground">
-						No budgets or spend found for this period.
+						{rangeIncomplete
+							? 'Choose both a start and an end month.'
+							: rangeReversed
+								? 'The start month is after the end month.'
+								: 'No budgets or spend found for this period.'}
 					</CardContent>
 				</Card>
 			) : (
