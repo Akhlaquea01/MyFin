@@ -67,11 +67,12 @@ throughout) all held up under review and under the new randomized ledger test.
 - Multi-currency (the app is INR-only by design: one symbol, no FX).
 - Low-balance and card **payment-due** reminders (only the statement day is stored; the forecast page
   warns but nothing notifies).
-- Transactions list: amount-range filter, multi-select bulk edit/delete/categorise, and a card layout on
-  phones (today the table scrolls sideways to reach amounts' decimals and the action buttons).
-- Light/system theme (the app is pinned to dark with no toggle; light tokens exist but the category and chart
-  palette was validated for contrast only against the dark surface, so a light theme needs that redone).
-- Scheduled backups never rotate (one file per run accumulates) and are not re-opened after writing.
+- ~~Transactions list: amount-range filter, multi-select bulk edit/delete/categorise, and a card layout on
+  phones~~ — done in Feature 029.
+- ~~Light/system theme~~ — done in Feature 028: a Light / Dark / System toggle, with the light palette re-tuned and
+  contrast-tested against both themes.
+- ~~Scheduled backups never rotate~~ — done in Feature 029 (newest ten kept). They are still not re-opened after
+  writing.
 - Per-device encryption key (Android Keystore) so a PIN alone is not the only protection of stored data.
 
 ## 4. Remaining risks (prioritised)
@@ -86,9 +87,12 @@ throughout) all held up under review and under the new randomized ledger test.
    (`pinVerifierHash`, 210,000 PBKDF2 rounds) sits unencrypted in `userProfile`; with the storage extracted
    (item 1, a rooted/stolen unlocked device) a 6-digit PIN is ~10⁶ offline guesses. Mitigations to consider:
    longer passphrase option, Argon2/scrypt in a worker, a Keystore-wrapped device key.
-3. **Medium — Heavy work runs on the main thread** (PBKDF2 on every unlock, CSV/XLSX parsing up to
-   20,000 rows, PDF generation, decrypting the whole ledger on every Transactions refresh). Large ledgers
-   will stutter on low-end phones; move crypto/parsing to a Worker and page the ledger.
+3. **Low — Heavy work on the main thread, measured (2026-10-30), not as bad as first written.** PBKDF2 is
+   WebCrypto, which runs off the main thread: 600,000 rounds took 81 ms with a 4 ms longest stall in
+   Chromium. At the 20,000-row import cap a CSV parses in 18 ms and an Excel file in 403 ms; decrypting
+   10,000 ledger rows takes 343 ms (50 ms with a date range, which uses the index); the list is already
+   virtualized. Desktop-class timings: a low-end phone will be several times slower, but each cost is bounded
+   and starts from something the user asked for. A Worker is not warranted without real-device numbers.
 4. **Low — `recalculateAccountBalance` is read-modify-write and not serialised per account.** A stale
    write is theoretically possible if two saves interleave on real IndexedDB (not reproducible against
    `fake-indexeddb`, even with staggered concurrent saves). _Check my data → Rebuild balances_ repairs it.
@@ -249,13 +253,50 @@ when the whole suite runs in parallel and pass alone; this predates the audit.
 
 ---
 
-## 8. Fourth audit — usability and screen defects (2026-11-15)
+## 8. Fourth audit — relations between features (2026-10-19)
+
+Scope: where one record points at another and something changes on one side only — deletes, archives,
+edits and imports across budgets, recurring payments, loans, goals, accounts and the data template. The
+earlier audits' invariants held (balances, transfer pairs, purpose effects, backup coverage of every
+table). Each defect below was first reproduced with a throwaway test, then fixed with a regression test
+(`tests/integration/relationFixes.test.ts`, `tests/component/editOrphanMovement.test.tsx`, and a case in
+`changePin.test.ts`).
+
+### 8.1 Fixed
+
+| #    | Sev    | Area              | Finding (observed → cause)                                                                                                                                                                                                           | Fix                                                                                                                                                                                                          |
+| ---- | ------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| I-01 | Medium | Budget vs. Actual | A yearly budget showed the annual limit and the whole year's spend under every month of the range (`ensureBudgetItemForPeriod` follows the budget's own period).                                                                     | One row per year, labelled with the year; the column is now "Period".                                                                                                                                        |
+| I-02 | Medium | Review / loans    | A data-template import files a loan or repayment movement for review when an entry of the same amount and day exists; Discard deleted it with no loan check, leaving the loan without its entry.                                     | `TransactionEngine.deleteTransaction` refuses entries behind a loan, repayment, trade or liability payment (a debt-tagged entry is reversed with its purpose); Review also guards "move to another account". |
+| I-03 | Medium | Savings goals     | Removing a contribution that came from an entry left the entry tagged to the goal; editing its date later brought the contribution back.                                                                                             | `removeGoalContribution` takes the goal off the entry (tag kept), as deleting a goal does.                                                                                                                   |
+| I-04 | Medium | Accounts          | Archiving an account left its active recurring payments running (alerts for a closed account) and the Recurring page printed the raw account id, since it loaded only active accounts.                                               | `setAccountArchived` refuses while an active recurring payment uses the account; the Recurring page loads every account for names and offers only active ones (plus the rule's own).                         |
+| I-05 | Medium | Data template     | A reminder marked paid was restored as `matched` with no entry when that entry was skipped, so it could never match again; "Check my data" did not notice.                                                                           | Restored as pending/missed and marked paid only once its entry is imported; the integrity check reports a paid reminder with no entry.                                                                       |
+| I-06 | Low    | Budgets           | Switching a budget between monthly and yearly left the old periods beside the new ones (dashboard, health score and the performance card listed both).                                                                               | `updateBudget` clears the periods on a period-type change; the page asks first.                                                                                                                              |
+| I-07 | Low    | Budgets           | The current month's rollover was fixed when its item was created, so spend back-filled into last month changed nothing.                                                                                                              | The open period re-reads what is left of the one before it while rollover is on; with rollover off, what had rolled in is kept (FR-016).                                                                     |
+| I-08 | Low    | Data template     | `Transaction.recurringRuleId` was not imported: entries that created a rule came back unlinked, and the forecast counted them again as everyday spending.                                                                            | Remapped through the imported rule.                                                                                                                                                                          |
+| I-09 | Low    | Subscriptions     | A monthly loan EMI was offered as a subscription.                                                                                                                                                                                    | Entries tagged debt, savings or investment are skipped (bills stay).                                                                                                                                         |
+| I-10 | Low    | Ledger            | An unpaired transfer with no record holding it (a loan after its person was deleted, a trade after the holding was edited) opened as an ordinary entry, and saving a new note rewrote it as income or expense; it was badged "Loan". | It opens like an adjustment (amount, date, note) and stays a transfer; the badge says Loan or Investment when a record holds it, otherwise "Movement".                                                       |
+| I-11 | Low    | Alerts            | Recurring alerts were titled by category only, so two rules in one category read the same.                                                                                                                                           | Titled by the rule's name when it has one, with the amount in the text.                                                                                                                                      |
+| I-12 | Low    | Change PIN        | The key salt was rotated with the PIN, but the captured-message replay ledger is salted with it, so every earlier entry stopped matching and a re-delivered message was filed again.                                                 | The key salt is kept; the new PIN alone makes the new key.                                                                                                                                                   |
+
+### 8.2 Known limits left in place
+
+1. **Changing a budget's category keeps its periods.** Their planned amounts are the old limit, measured
+   against the new category's spend.
+2. **Replay protection already lost to an earlier PIN change is not recovered:** only changes made after
+   this fix keep the ledger valid.
+3. **`deleteTransaction` now decrypts the loan, repayment, liability and holding tables once per call** to
+   look for a link (the Transactions page already did the same before asking for confirmation).
+4. **A loan movement flagged for review stays flagged:** it can be kept or the matching bank row deleted,
+   but not discarded from Review.
+
+## 9. Fifth audit — usability and screen defects (2026-11-15)
 
 Scope: the pages as a user meets them, read in code and walked through in the running app at desktop and
 phone width with the sample data loaded. `tsc`, ESLint and the 1,572 unit/integration tests were green
 before it started.
 
-### 8.1 Fixed
+### 9.1 Fixed
 
 - **U-01 (Medium) A budget could show and count twice.** "Find this period's item, create it if missing"
   was not atomic, and the unlock check, Budgets, Categories and the variance report all run it. Two of
@@ -294,13 +335,13 @@ before it started.
 - **U-10 (Low) Small things.** New Transaction fills in the account when there is only one; split amounts
   get the numeric keypad; the Attachments dialog says why "Add attachment" is disabled at five receipts.
 
-### 8.2 Seen, not changed
+### 9.2 Seen, not changed
 
 - Sample data can only be tried by downloading the sample template and importing the file.
 - The storage warning banner takes a fifth of a phone screen until dismissed.
 - Deleting the last row of a long virtualized list keeps the scroll position but re-reads the whole ledger.
 
-### 8.3 Verification
+### 9.3 Verification
 
 `npm run check` and ESLint clean; `npx vitest --run` 160 files / 1,574 tests; `npx playwright test`
 136 / 136 (desktop + mobile, 12.6 min). U-01, U-02, U-04, U-06 and U-09 were also checked by hand in the
