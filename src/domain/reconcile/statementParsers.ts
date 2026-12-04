@@ -379,66 +379,97 @@ function parseHdfcAccount(lines: string[]): ParsedStatement {
 }
 
 /**
- * The same account statement downloaded as CSV or Excel from net banking (columns Date, Narration,
- * Chq./Ref.No., Value Dt, Withdrawal Amt., Deposit Amt., Closing Balance). Used when the PDF is only
- * a picture of the statement and has no text to read.
+ * The same account statement downloaded from net banking as CSV or Excel, as a grid of cell text.
+ * The download opens with the account block, and the header row (Date, Narration, Chq./Ref.No.,
+ * Value Dt, Withdrawal Amt., Deposit Amt., Closing Balance) sits below it; a summary closes the file.
  */
-export function parseHdfcAccountTable(records: Record<string, string>[]): ParsedStatement {
-	const headers = Object.keys(records[0] ?? {});
-	const column = (pattern: RegExp) => headers.find((h) => pattern.test(h.trim()));
-	const dateKey = column(/^date$/i);
-	const narrationKey = column(/^narration/i);
-	const withdrawalKey = column(/^withdrawal/i);
-	const depositKey = column(/^deposit/i);
-	if (!dateKey || !narrationKey || !withdrawalKey || !depositKey) {
+export function parseHdfcAccountGrid(grid: string[][]): ParsedStatement {
+	const cellAt = (row: string[], i: number) => (i >= 0 ? (row[i] ?? '').trim() : '');
+	const indexIn = (row: string[], pattern: RegExp) => row.findIndex((c) => pattern.test(c.trim()));
+
+	const headerAt = grid.findIndex(
+		(r) => indexIn(r, /^narration/i) >= 0 && indexIn(r, /^withdrawal/i) >= 0
+	);
+	if (headerAt < 0) {
 		throw new StatementParseError(
-			'Expected HDFC account columns: Date, Narration, Withdrawal Amt., Deposit Amt.'
+			'Could not find the HDFC account columns (Date, Narration, Withdrawal Amt., Deposit Amt.).'
 		);
 	}
-	const refKey = column(/^chq/i);
-	const closingKey = column(/^closing/i);
+	const header = grid[headerAt];
+	const [dateCol, narrationCol, refCol, withdrawalCol, depositCol, closingCol] = [
+		/^date$/i,
+		/^narration/i,
+		/^chq/i,
+		/^withdrawal/i,
+		/^deposit/i,
+		/^closing/i
+	].map((pattern) => indexIn(header, pattern));
+	if (dateCol < 0 || depositCol < 0) {
+		throw new StatementParseError('Could not find the Date and Deposit Amt. columns.');
+	}
+
+	const intro = grid.slice(0, headerAt).flat().join(' ');
+	const lastDigits = /Account No\s*:?\s*\d*?(\d{4})\b/i.exec(intro)?.[1] ?? null;
+	const period =
+		/Statement From\s*:\s*(\d{2}\/\d{2}\/\d{4})\s+To\s*:\s*(\d{2}\/\d{2}\/\d{4})/i.exec(intro);
+
+	const raw: RawAccountRow[] = [];
+	let opening: number | null = null;
+	let declared: DeclaredTotals | null = null;
+	for (let i = headerAt + 1; i < grid.length; i++) {
+		const row = grid[i];
+		const date = parseSlashDate(cellAt(row, dateCol));
+		// Separator lines ("*****") and footers are not dated; only dated rows are transactions.
+		if (date) {
+			const withdrawal = parseMoneyToMinorUnits(cellAt(row, withdrawalCol)) ?? 0;
+			const deposit = parseMoneyToMinorUnits(cellAt(row, depositCol)) ?? 0;
+			if (withdrawal === 0 && deposit === 0) continue;
+			raw.push({
+				date,
+				description: cellAt(row, narrationCol),
+				chqRef: cellAt(row, refCol),
+				cents: withdrawal || deposit,
+				direction: withdrawal ? 'debit' : 'credit',
+				closing: parseMoneyToMinorUnits(cellAt(row, closingCol)) ?? 0
+			});
+			continue;
+		}
+		// "Opening Balance | Debits | Credits | Closing Bal", then the figures; the counts follow the
+		// same way under "Dr Count | Cr Count".
+		if (indexIn(row, /^opening balance/i) >= 0 && grid[i + 1]) {
+			const figures = grid[i + 1];
+			opening = parseMoneyToMinorUnits(cellAt(figures, indexIn(row, /^opening balance/i)));
+			declared = {
+				debits: parseMoneyToMinorUnits(cellAt(figures, indexIn(row, /^debits/i))) ?? 0,
+				credits: parseMoneyToMinorUnits(cellAt(figures, indexIn(row, /^credits/i))) ?? 0
+			};
+		} else if (declared && indexIn(row, /^dr count/i) >= 0 && grid[i + 1]) {
+			declared.debitCount = Number(cellAt(grid[i + 1], indexIn(row, /^dr count/i)));
+			declared.creditCount = Number(cellAt(grid[i + 1], indexIn(row, /^cr count/i)));
+		}
+	}
+	if (raw.length === 0) {
+		throw new StatementParseError('No dated transactions were found in this file.');
+	}
 
 	const warnings: string[] = [];
-	const raw: RawAccountRow[] = [];
-	for (const record of records) {
-		const date = parseSlashDate(record[dateKey] ?? '');
-		// Net banking pads the file with separator and footer rows; only dated rows are transactions.
-		if (!date) continue;
-		const withdrawal = parseMoneyToMinorUnits(record[withdrawalKey]) ?? 0;
-		const deposit = parseMoneyToMinorUnits(record[depositKey]) ?? 0;
-		if (withdrawal === 0 && deposit === 0) continue;
-		raw.push({
-			date,
-			description: (record[narrationKey] ?? '').trim(),
-			chqRef: refKey ? (record[refKey] ?? '') : '',
-			cents: withdrawal || deposit,
-			direction: withdrawal ? 'debit' : 'credit',
-			closing: closingKey ? (parseMoneyToMinorUnits(record[closingKey]) ?? 0) : 0
-		});
+	if (opening === null) {
+		// No printed summary: the first row's own balance gives the opening one.
+		const first = raw[0];
+		opening = first.closing + (first.direction === 'debit' ? first.cents : -first.cents);
+		warn(warnings, 'Could not find the statement summary, so the totals could not be checked.');
 	}
-	if (raw.length === 0)
-		throw new StatementParseError('No dated transactions were found in this file.');
-
-	// The file has no printed opening balance, so the first row's balance chain starts from itself.
-	const first = raw[0];
-	const opening = closingKey
-		? first.closing + (first.direction === 'debit' ? first.cents : -first.cents)
-		: null;
-	const rows = signAccountRows(
-		closingKey ? raw : raw.map((r) => ({ ...r, closing: 0 })),
-		opening,
-		warnings
-	);
+	const rows = signAccountRows(raw, opening, warnings);
 	const dates = rows.map((r) => r.date).sort();
 	return {
 		kind: 'hdfc-account',
 		issuer: 'HDFC Bank account',
-		lastDigits: null,
-		periodStart: dates[0],
-		periodEnd: dates[dates.length - 1],
+		lastDigits,
+		periodStart: (period && parseSlashDate(period[1])) || dates[0],
+		periodEnd: (period && parseSlashDate(period[2])) || dates[dates.length - 1],
 		rows,
-		declared: null,
-		warnings: closingKey ? warnings : []
+		declared,
+		warnings
 	};
 }
 

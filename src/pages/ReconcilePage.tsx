@@ -16,7 +16,8 @@ import {
 } from '../components/ui/select';
 import { useSession } from '../context/SessionContext';
 import { AccountRepository } from '../data/dexie/accountRepository';
-import { MAX_IMPORT_FILE_BYTES, parseCsv, parseXlsx } from '../data/io/importService';
+import { MAX_IMPORT_FILE_BYTES } from '../data/io/importService';
+import { readCsvGrid, readXlsxGrid } from '../data/io/statementTable';
 import { ImageOnlyPdfError, PdfPasswordError, readPdfLines } from '../data/io/statementPdf';
 import {
 	addMissingRows,
@@ -29,7 +30,7 @@ import type { Account } from '../domain/entities';
 import type { LedgerEntry, ReconcileResult } from '../domain/reconcile/reconcileEngine';
 import {
 	checkStatement,
-	parseHdfcAccountTable,
+	parseHdfcAccountGrid,
 	parseStatementLines
 } from '../domain/reconcile/statementParsers';
 import { StatementParseError, type ParsedStatement } from '../domain/reconcile/types';
@@ -146,13 +147,16 @@ export function ReconcilePage() {
 			if (name.endsWith('.pdf') || file.type === 'application/pdf') {
 				await readPdf(await file.arrayBuffer());
 			} else if (name.endsWith('.csv')) {
-				await loadStatement(parseHdfcAccountTable(parseCsv(await file.text()).rows));
+				await loadStatement(parseHdfcAccountGrid(readCsvGrid(await file.text())));
 			} else if (name.endsWith('.xlsx')) {
-				await loadStatement(
-					parseHdfcAccountTable((await parseXlsx(await file.arrayBuffer())).rows)
+				await loadStatement(parseHdfcAccountGrid(await readXlsxGrid(await file.arrayBuffer())));
+			} else if (name.endsWith('.xls')) {
+				setError(
+					'Old Excel (.xls) files cannot be opened here yet. Open it in Excel or Google Sheets and ' +
+						'save it as .xlsx or CSV, or download the statement as CSV from net banking.'
 				);
 			} else {
-				setError('Choose a PDF statement, or a CSV / Excel account statement.');
+				setError('Choose a PDF statement, or a CSV / .xlsx account statement.');
 			}
 		} catch (err) {
 			setError(errorText(err, 'Could not read this file.'));

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
 	checkStatement,
 	detectStatementKind,
-	parseHdfcAccountTable,
+	parseHdfcAccountGrid,
 	parseStatementLines
 } from '../../src/domain/reconcile/statementParsers';
 import { StatementParseError } from '../../src/domain/reconcile/types';
@@ -152,37 +152,71 @@ describe('HDFC bank account (PDF text)', () => {
 });
 
 describe('HDFC account CSV/Excel', () => {
-	const records = [
-		{
-			Date: '01/11/26',
-			Narration: 'UPI-ZERODHA',
-			'Chq./Ref.No.': '0000111054666191',
-			'Value Dt': '01/11/26',
-			'Withdrawal Amt.': '800.00',
-			'Deposit Amt.': '',
-			'Closing Balance': '9200.00'
-		},
-		{
-			Date: '03/11/26',
-			Narration: 'NEFT CR-ACME-SALARY',
-			'Chq./Ref.No.': 'YESF363116929547',
-			'Value Dt': '03/11/26',
-			'Withdrawal Amt.': '',
-			'Deposit Amt.': '2,000.00',
-			'Closing Balance': '11200.00'
-		},
-		{ Date: '********', Narration: '' }
+	// The net-banking download: an account block, the header, a "*****" line, the rows, a summary.
+	const grid = [
+		['HDFC BANK Ltd.', '', '', '', '', '', 'Statement of accounts'],
+		['', '', '', '', 'Account No :50100000001234   OTHER', '', ''],
+		['Statement From  :  01/11/2026         To  :  30/11/2026', '', '', '', '', '', ''],
+		[
+			'Date',
+			'Narration',
+			'Chq./Ref.No.',
+			'Value Dt',
+			'Withdrawal Amt.',
+			'Deposit Amt.',
+			'Closing Balance'
+		],
+		['********', '*****', '************', '********', '******', '******', '******'],
+		['01/11/26', 'UPI-ZERODHA', '0000111054666191', '01/11/26', '800', '', '9200'],
+		[
+			'01/11/26',
+			'UPI-AMAN-PAYMENT FROM PHONE',
+			'0000411051143300',
+			'01/11/26',
+			'',
+			'5000',
+			'14200'
+		],
+		['03/11/26', 'NEFT CR-ACME-SALARY', 'YESF363116929547', '03/11/26', '', '2,000.00', '16200'],
+		['03/11/26', 'EMI 453413649', '0000000000000', '03/11/26', '1200.00', '', '15000'],
+		['', '', '', '', '', '', ''],
+		['Opening Balance', '', '', '', 'Debits', 'Credits', 'Closing Bal'],
+		['10000', '', '', '', '2000', '7000', '15000'],
+		['', '', '', '', 'Dr Count', 'Cr Count', ''],
+		['', '', '', '', '2', '2', ''],
+		['Generated On:', '04-Dec-2026 10:15', '', '', '', '', '']
 	];
 
-	it('reads dated rows by column, signing from the column the amount is in', () => {
-		const parsed = parseHdfcAccountTable(records);
-		expect(parsed.rows.map((r) => r.amount)).toEqual([-80000, 200000]);
+	it('finds the header below the account block and signs rows from their column', () => {
+		const parsed = parseHdfcAccountGrid(grid);
+		expect(parsed.rows.map((r) => r.amount)).toEqual([-80000, 500000, 200000, -120000]);
 		expect(parsed.rows[0].refNo).toBe('111054666191');
-		expect([parsed.periodStart, parsed.periodEnd]).toEqual(['2026-11-01', '2026-11-03']);
+		expect(parsed.lastDigits).toBe('1234');
+		expect([parsed.periodStart, parsed.periodEnd]).toEqual(['2026-11-01', '2026-11-30']);
 		expect(parsed.warnings).toEqual([]);
 	});
 
+	it('proves completeness from the summary printed under the rows', () => {
+		expect(checkStatement(parseHdfcAccountGrid(grid))).toMatchObject({
+			complete: true,
+			declared: { debits: 200000, credits: 700000, debitCount: 2, creditCount: 2 }
+		});
+	});
+
+	it('shows a lost row in the totals and in the running balance', () => {
+		const lost = parseHdfcAccountGrid(grid.filter((r) => !r[1].includes('AMAN')));
+		expect(checkStatement(lost).complete).toBe(false);
+		expect(lost.warnings.join()).toMatch(/running balance does not follow/);
+	});
+
+	it('still reads a file with no summary, and says the totals could not be checked', () => {
+		const parsed = parseHdfcAccountGrid(grid.slice(0, 9));
+		expect(parsed.rows).toHaveLength(4);
+		expect(checkStatement(parsed).complete).toBeNull();
+		expect(parsed.warnings.join()).toMatch(/summary/);
+	});
+
 	it('names the columns it needs when they are missing', () => {
-		expect(() => parseHdfcAccountTable([{ Foo: 'x' }])).toThrow(/Withdrawal/);
+		expect(() => parseHdfcAccountGrid([['Foo', 'Bar']])).toThrow(/HDFC account columns/);
 	});
 });
