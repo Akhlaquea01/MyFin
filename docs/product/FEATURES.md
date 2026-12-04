@@ -795,7 +795,7 @@ Auto-capture can miss a message or record one twice. At month end, **Data → Ch
 
 ### Key Capabilities
 
-- **Statements read**: SBI Card (PDF), HDFC credit card (PDF), HDFC savings account (PDF with a text layer, or the CSV/Excel download from net banking). A password-protected PDF asks for its password.
+- **Statements read**: SBI Card (PDF), HDFC credit card (PDF), HDFC savings account (PDF with a text layer, or the `.xls`, `.xlsx` or CSV download from net banking). A password-protected PDF asks for its password.
 - **Proof that every line was read**: each statement prints its own totals (SBI and HDFC cards: purchases and payments; HDFC account: opening balance, Dr/Cr counts, debit and credit totals). The page compares the rows it read against them and says so, or warns that some lines were not read. On the account statement the running balance also gives each amount its direction and shows where a row is missing.
 - **Matching**: each statement row is paired with at most one recorded entry on the account, by exact amount and sign, within three days (banks post late). A shared UPI/bank reference wins over everything, then the nearest date, then the nearest time of day (the HDFC card prints one; captured entries carry the time written in the message).
 - **Missing**: rows with no entry, ticked by default, added with **Add N selected**. They go through the normal import path, so they are categorised and land in Review. A charge and its reversal that are both missing cancel out and are not ticked.
@@ -810,14 +810,14 @@ Auto-capture can miss a message or record one twice. At month end, **Data → Ch
 - **Pure logic**: [`pdfLines.ts`](../../src/domain/reconcile/pdfLines.ts) (rebuilds visual lines from PDF text items), [`statementParsers.ts`](../../src/domain/reconcile/statementParsers.ts) (one reader per statement layout, `checkStatement`), [`reconcileEngine.ts`](../../src/domain/reconcile/reconcileEngine.ts) (matching).
 - **Data**: [`statementPdf.ts`](../../src/data/io/statementPdf.ts) (pdf.js, loaded on demand; its worker is a same-origin asset, so the CSP is unchanged), [`statementReconcileService.ts`](../../src/data/io/statementReconcileService.ts) (adds rows through `importRows`; moves and deletes through `TransactionEngine`).
 - **Page**: [`ReconcilePage.tsx`](../../src/pages/ReconcilePage.tsx), address `/reconcile`.
-- **Dependency**: `pdfjs-dist` (the legacy build, for older Android WebViews). The service worker now also precaches `.mjs` so the reader works offline.
+- **Dependencies**: `pdfjs-dist` (the legacy build, for older Android WebViews) and `@e965/xlsx` (a zero-dependency republish of SheetJS 0.20.3, which has the fixes the stale `xlsx` 0.18.5 on npm lacks; used only for legacy `.xls`, loaded on demand). It could not be compared with SheetJS's own CDN build from the dev environment. The service worker now also precaches `.mjs` so the reader works offline.
 - **Tests**: [`statementParsers.test.ts`](../../tests/unit/statementParsers.test.ts), [`reconcileEngine.test.ts`](../../tests/unit/reconcileEngine.test.ts), [`pdfLines.test.ts`](../../tests/unit/pdfLines.test.ts), [`statementReconcile.test.ts`](../../tests/integration/statementReconcile.test.ts), [`statementReconcile.spec.ts`](../../tests/e2e/statementReconcile.spec.ts) (builds a statement PDF and runs the whole flow in Chromium).
 - **No schema change.**
 
 ### Needs a check against a real file
 
 - The HDFC **account** PDF reader was written from a picture of the statement: the supplied file was a print-out whose pages are images, with no text to read. The reader is covered by tests on a statement of the same shape, but has not seen a real text-layer HDFC account PDF. The SBI and HDFC card readers were run on real statements and matched their printed totals exactly.
-- The HDFC account CSV/Excel reader expects the header row first and the columns Date, Narration, Chq./Ref.No., Withdrawal Amt., Deposit Amt., Closing Balance.
+- The HDFC account `.xls`, `.xlsx` and CSV readers were run on a real net-banking `.xls` (101 rows, totals and Dr/Cr counts matched). They look for the header row (Date, Narration, Withdrawal Amt., Deposit Amt.) below the account block, and use the summary under the rows to check completeness.
 
 ### Not done
 

@@ -17,7 +17,7 @@ import {
 import { useSession } from '../context/SessionContext';
 import { AccountRepository } from '../data/dexie/accountRepository';
 import { MAX_IMPORT_FILE_BYTES } from '../data/io/importService';
-import { readCsvGrid, readXlsxGrid } from '../data/io/statementTable';
+import { readCsvGrid, readXlsGrid, readXlsxGrid } from '../data/io/statementTable';
 import { ImageOnlyPdfError, PdfPasswordError, readPdfLines } from '../data/io/statementPdf';
 import {
 	addMissingRows,
@@ -151,12 +151,9 @@ export function ReconcilePage() {
 			} else if (name.endsWith('.xlsx')) {
 				await loadStatement(parseHdfcAccountGrid(await readXlsxGrid(await file.arrayBuffer())));
 			} else if (name.endsWith('.xls')) {
-				setError(
-					'Old Excel (.xls) files cannot be opened here yet. Open it in Excel or Google Sheets and ' +
-						'save it as .xlsx or CSV, or download the statement as CSV from net banking.'
-				);
+				await loadStatement(parseHdfcAccountGrid(await readXlsGrid(await file.arrayBuffer())));
 			} else {
-				setError('Choose a PDF statement, or a CSV / .xlsx account statement.');
+				setError('Choose a PDF statement, or a CSV / Excel account statement.');
 			}
 		} catch (err) {
 			setError(errorText(err, 'Could not read this file.'));

@@ -24,3 +24,14 @@ export async function readXlsxGrid(buffer: ArrayBuffer): Promise<string[][]> {
 	});
 	return grid;
 }
+
+/** The first sheet of a legacy .xls (Excel 97-2003) as rows of cell text. Loaded on demand. */
+export async function readXlsGrid(buffer: ArrayBuffer): Promise<string[][]> {
+	const XLSX = await import('@e965/xlsx');
+	const workbook = XLSX.read(new Uint8Array(buffer), { type: 'array' });
+	const sheet = workbook.Sheets[workbook.SheetNames[0]];
+	if (!sheet) return [];
+	return XLSX.utils
+		.sheet_to_json<unknown[]>(sheet, { header: 1, raw: false, defval: '' })
+		.map((row) => row.map((cell) => String(cell ?? '')));
+}

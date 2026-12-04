@@ -6,6 +6,7 @@ import {
 	parseStatementLines
 } from '../../src/domain/reconcile/statementParsers';
 import { StatementParseError } from '../../src/domain/reconcile/types';
+import { readXlsGrid } from '../../src/data/io/statementTable';
 
 // Invented statements that keep the real layouts' quirks; totals are internally consistent.
 const SBI = [
@@ -218,5 +219,40 @@ describe('HDFC account CSV/Excel', () => {
 
 	it('names the columns it needs when they are missing', () => {
 		expect(() => parseHdfcAccountGrid([['Foo', 'Bar']])).toThrow(/HDFC account columns/);
+	});
+});
+
+describe('HDFC account .xls', () => {
+	it('opens a legacy Excel 97-2003 workbook and reads it like the other formats', async () => {
+		const XLSX = await import('@e965/xlsx');
+		const sheet = XLSX.utils.aoa_to_sheet([
+			['Statement From  :  01/11/2026         To  :  30/11/2026'],
+			[
+				'Date',
+				'Narration',
+				'Chq./Ref.No.',
+				'Value Dt',
+				'Withdrawal Amt.',
+				'Deposit Amt.',
+				'Closing Balance'
+			],
+			['01/11/26', 'UPI-ZERODHA', '0000111054666191', '01/11/26', 800, '', 9200],
+			['01/11/26', 'UPI-AMAN', '0000411051143300', '01/11/26', '', 5000, 14200],
+			['Opening Balance', '', '', '', 'Debits', 'Credits', 'Closing Bal'],
+			[10000, '', '', '', 800, 5000, 14200],
+			['', '', '', '', 'Dr Count', 'Cr Count', ''],
+			['', '', '', '', 1, 1, '']
+		]);
+		const workbook = XLSX.utils.book_new();
+		XLSX.utils.book_append_sheet(workbook, sheet, 'Sheet1');
+		const buffer = XLSX.write(workbook, { type: 'array', bookType: 'biff8' }) as ArrayBuffer;
+		const bytes = new Uint8Array(buffer);
+		// A real .xls, not a zip: the old compound-file signature.
+		expect([...bytes.slice(0, 4)]).toEqual([0xd0, 0xcf, 0x11, 0xe0]);
+
+		const grid = await readXlsGrid(buffer);
+		const parsed = parseHdfcAccountGrid(grid);
+		expect(parsed.rows.map((r) => r.amount)).toEqual([-80000, 500000]);
+		expect(checkStatement(parsed).complete).toBe(true);
 	});
 });

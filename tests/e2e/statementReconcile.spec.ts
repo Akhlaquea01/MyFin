@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { jsPDF } from 'jspdf';
+import * as XLSX from '@e965/xlsx';
 import { acceptConfirm, openScreen } from './helpers';
 
 // Check a statement: a card statement PDF is read in the browser and lined up against what is
@@ -131,4 +132,42 @@ test('says so plainly when the PDF is only a picture', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: 'Check a statement' })).toBeVisible();
 	await page.locator('input[type="file"]').setInputFiles(path);
 	await expect(page.getByRole('alert').filter({ hasText: 'pictures' })).toBeVisible();
+});
+
+test('reads an HDFC account download in the old .xls format', async ({ page }) => {
+	await page.goto('/');
+	await page.getByLabel('Create PIN').fill('717174');
+	await page.getByLabel('Confirm PIN').fill('717174');
+	await page.getByRole('button', { name: 'Set PIN' }).click();
+	await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+
+	const sheet = XLSX.utils.aoa_to_sheet([
+		['Account No :50100000001234   OTHER'],
+		['Statement From  :  01/11/2026         To  :  30/11/2026'],
+		[
+			'Date',
+			'Narration',
+			'Chq./Ref.No.',
+			'Value Dt',
+			'Withdrawal Amt.',
+			'Deposit Amt.',
+			'Closing Balance'
+		],
+		['01/11/26', 'UPI-ZERODHA', '0000111054666191', '01/11/26', 800, '', 9200],
+		['01/11/26', 'UPI-AMAN', '0000411051143300', '01/11/26', '', 5000, 14200],
+		['Opening Balance', '', '', '', 'Debits', 'Credits', 'Closing Bal'],
+		[10000, '', '', '', 800, 5000, 14200],
+		['', '', '', '', 'Dr Count', 'Cr Count', ''],
+		['', '', '', '', 1, 1, '']
+	]);
+	const workbook = XLSX.utils.book_new();
+	XLSX.utils.book_append_sheet(workbook, sheet, 'Sheet1');
+	const path = join(tmpDir, 'account.xls');
+	writeFileSync(path, new Uint8Array(XLSX.write(workbook, { type: 'array', bookType: 'biff8' })));
+
+	await openScreen(page, 'Data', 'Check statement');
+	await expect(page.getByRole('heading', { name: 'Check a statement' })).toBeVisible();
+	await page.locator('input[type="file"]').setInputFiles(path);
+	await expect(page.getByText(/Every line was read/)).toBeVisible();
+	await expect(page.getByText(/HDFC Bank account •• 1234/)).toBeVisible();
 });
