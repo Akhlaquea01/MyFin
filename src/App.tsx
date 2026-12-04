@@ -99,6 +99,7 @@ const FinancialHealthPage = lazyPage(
 	'FinancialHealthPage'
 );
 const ImportPage = lazyPage(() => import('./pages/ImportPage'), 'ImportPage');
+const ReconcilePage = lazyPage(() => import('./pages/ReconcilePage'), 'ReconcilePage');
 const ExportPage = lazyPage(() => import('./pages/ExportPage'), 'ExportPage');
 const BackupSettingsPage = lazyPage(
 	() => import('./pages/BackupSettingsPage'),
@@ -351,6 +352,7 @@ function Gate() {
 							<Route path="financial-health" element={<FinancialHealthPage />} />
 							<Route path="analytics" element={<AnalyticsPage />} />
 							<Route path="import" element={<ImportPage />} />
+							<Route path="reconcile" element={<ReconcilePage />} />
 							<Route path="export" element={<ExportPage />} />
 							<Route path="backup" element={<BackupSettingsPage />} />
 							<Route path="notification-settings" element={<NotificationSettingsPage />} />

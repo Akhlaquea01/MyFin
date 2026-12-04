@@ -34,6 +34,7 @@ This document provides a comprehensive reference of the features built into the 
 26. [Feature 027: Calmer Navigation — One Menu, Cleaner Back](#feature-027-calmer-navigation--one-menu-cleaner-back)
 27. [Feature 028: Light & Dark Theme](#feature-028-light--dark-theme)
 28. [Feature 029: Chart Fixes, Backup Retention & a Better Transactions List](#feature-029-chart-fixes-backup-retention--a-better-transactions-list)
+29. [Feature 030: Check a Statement — Missing, Doubled & Misfiled Entries](#feature-030-check-a-statement--missing-doubled--misfiled-entries)
 
 ---
 
@@ -783,3 +784,44 @@ The remaining items from the audit that could be done and checked: charts that d
 - **Private release key and non-debuggable APK**: needs a key only the owner should hold, stored as a repository secret; a new key forces a one-time reinstall. Separately, the CI build is `assembleDebug`, so the APK is `debuggable`; a release build signed with the same key would close that without forcing a reinstall, but it changes the shipping pipeline and cannot be built or run here.
 - **Keystore-wrapped device key**: a change to the key hierarchy that needs a device to test.
 - **Moving work to a Worker**: measured instead (see the audit log, §4.3); PBKDF2 does not block the main thread and the other costs are bounded.
+
+---
+
+## Feature 030: Check a Statement — Missing, Doubled & Misfiled Entries
+
+### Overview
+
+Auto-capture can miss a message or record one twice. At month end, **Data → Check statement** reads the bank's own statement and lines every row up against what is recorded, so nothing depends on remembering what was missed. The file is read on the device and never uploaded.
+
+### Key Capabilities
+
+- **Statements read**: SBI Card (PDF), HDFC credit card (PDF), HDFC savings account (PDF with a text layer, or the CSV/Excel download from net banking). A password-protected PDF asks for its password.
+- **Proof that every line was read**: each statement prints its own totals (SBI and HDFC cards: purchases and payments; HDFC account: opening balance, Dr/Cr counts, debit and credit totals). The page compares the rows it read against them and says so, or warns that some lines were not read. On the account statement the running balance also gives each amount its direction and shows where a row is missing.
+- **Matching**: each statement row is paired with at most one recorded entry on the account, by exact amount and sign, within three days (banks post late). A shared UPI/bank reference wins over everything, then the nearest date, then the nearest time of day (the HDFC card prints one; captured entries carry the time written in the message).
+- **Missing**: rows with no entry, ticked by default, added with **Add N selected**. They go through the normal import path, so they are categorised and land in Review. A charge and its reversal that are both missing cancel out and are not ticked.
+- **Recorded twice**: because pairing is one-to-one, a payment recorded twice leaves one entry with no row, which is shown as a copy with **Delete copy**. Two real identical payments are two statement rows and both pair, so they are never flagged.
+- **Wrong account**: a missing row whose amount sits on another account within three days offers **Move here**.
+- **Not on the statement**: remaining entries in the period, with a note when one is near the period's edge and may post on the next statement.
+- The account is chosen from the digits on the statement when exactly one account carries them (**Accounts → Last 4 digits**); otherwise it is asked for.
+- Transfer legs, and entries tied to a loan, bill payment or investment trade, are never moved or deleted from here.
+
+### Domain Engine & Architecture
+
+- **Pure logic**: [`pdfLines.ts`](../../src/domain/reconcile/pdfLines.ts) (rebuilds visual lines from PDF text items), [`statementParsers.ts`](../../src/domain/reconcile/statementParsers.ts) (one reader per statement layout, `checkStatement`), [`reconcileEngine.ts`](../../src/domain/reconcile/reconcileEngine.ts) (matching).
+- **Data**: [`statementPdf.ts`](../../src/data/io/statementPdf.ts) (pdf.js, loaded on demand; its worker is a same-origin asset, so the CSP is unchanged), [`statementReconcileService.ts`](../../src/data/io/statementReconcileService.ts) (adds rows through `importRows`; moves and deletes through `TransactionEngine`).
+- **Page**: [`ReconcilePage.tsx`](../../src/pages/ReconcilePage.tsx), address `/reconcile`.
+- **Dependency**: `pdfjs-dist` (the legacy build, for older Android WebViews). The service worker now also precaches `.mjs` so the reader works offline.
+- **Tests**: [`statementParsers.test.ts`](../../tests/unit/statementParsers.test.ts), [`reconcileEngine.test.ts`](../../tests/unit/reconcileEngine.test.ts), [`pdfLines.test.ts`](../../tests/unit/pdfLines.test.ts), [`statementReconcile.test.ts`](../../tests/integration/statementReconcile.test.ts), [`statementReconcile.spec.ts`](../../tests/e2e/statementReconcile.spec.ts) (builds a statement PDF and runs the whole flow in Chromium).
+- **No schema change.**
+
+### Needs a check against a real file
+
+- The HDFC **account** PDF reader was written from a picture of the statement: the supplied file was a print-out whose pages are images, with no text to read. The reader is covered by tests on a statement of the same shape, but has not seen a real text-layer HDFC account PDF. The SBI and HDFC card readers were run on real statements and matched their printed totals exactly.
+- The HDFC account CSV/Excel reader expects the header row first and the columns Date, Narration, Chq./Ref.No., Withdrawal Amt., Deposit Amt., Closing Balance.
+
+### Not done
+
+- **Picture-only PDFs** (a "print to PDF" of a web page): there is no text to read and OCR is not bundled. The page says so and asks for the original PDF or the CSV/Excel download.
+- Other banks and cards: each layout needs its own reader in `statementParsers.ts`.
+- The undated tax line SBI prints under a fee takes the date of the row above it, which can differ from the day the fee was billed.
+- Sharing a PDF into the app from Android still opens Import, which reads CSV and Excel only.

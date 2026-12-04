@@ -69,6 +69,7 @@ export const HUBS: Hub[] = [
 		items: [
 			{ to: '/import', label: 'Import' },
 			{ to: '/import/bulk-text', label: 'Bulk import' },
+			{ to: '/reconcile', label: 'Check statement' },
 			{ to: '/export', label: 'Export' },
 			{ to: '/backup', label: 'Backup' }
 		]

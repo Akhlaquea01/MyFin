@@ -29,6 +29,7 @@ test('the Manage group lists three entries, each reaching its screens through a 
 	await expect(dataStrip.getByRole('link')).toHaveText([
 		'Import',
 		'Bulk import',
+		'Check statement',
 		'Export',
 		'Backup'
 	]);

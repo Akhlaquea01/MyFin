@@ -1,0 +1,178 @@
+// Lines a parsed statement up against what the ledger holds for the same account.
+//
+// Every statement row is paired with at most one ledger entry (and the other way round), so a
+// payment recorded twice leaves one entry with nothing to pair with, which is exactly how a
+// duplicate shows itself: two real ₹50 teas are two statement rows and both pair off.
+import type { ISODateString } from '../entities';
+import type { StatementRow } from './types';
+
+/** Banks post a day or three after the alert, so an entry this close in date still counts. */
+export const MATCH_WINDOW_DAYS = 3;
+const CANCEL_WINDOW_DAYS = 31;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A ledger entry reduced to what matching needs. */
+export interface LedgerEntry {
+	id: string;
+	accountId: string;
+	date: ISODateString;
+	/** Signed minor units; negative = money out. */
+	amount: number;
+	label: string;
+	refNo: string | null;
+	/** Minutes after midnight the message says the payment happened, when it says. */
+	minuteOfDay: number | null;
+	/** One half of a transfer, or tied to a loan or liability: not safe to move or delete here. */
+	locked: boolean;
+}
+
+export interface MatchedRow {
+	rowIndex: number;
+	row: StatementRow;
+	entry: LedgerEntry;
+}
+
+export interface MissingRow {
+	rowIndex: number;
+	row: StatementRow;
+	/** The same amount on another account near that date: probably filed on the wrong account. */
+	elsewhere: LedgerEntry | null;
+	/** Index of an equal and opposite row also missing (a reversed charge); needs no entry. */
+	cancelsWith: number | null;
+}
+
+export interface ExtraEntry {
+	entry: LedgerEntry;
+	/** The matched entry this looks like a second copy of. */
+	duplicateOf: LedgerEntry | null;
+	/** Close to the statement's edge, so it may simply post on the neighbouring statement. */
+	nearEdge: boolean;
+}
+
+export interface ReconcileResult {
+	matched: MatchedRow[];
+	missing: MissingRow[];
+	extra: ExtraEntry[];
+}
+
+export interface ReconcileInput {
+	rows: StatementRow[];
+	/** Entries on the account being checked, covering the period plus the match window either side. */
+	entries: LedgerEntry[];
+	/** Entries on every other account over the same span, to spot a wrong-account filing. */
+	otherEntries: LedgerEntry[];
+	periodStart: ISODateString | null;
+	periodEnd: ISODateString | null;
+}
+
+function dayNumber(date: ISODateString): number {
+	return Math.round(Date.parse(`${date}T00:00:00Z`) / DAY_MS);
+}
+
+export function daysBetween(a: ISODateString, b: ISODateString): number {
+	return Math.abs(dayNumber(a) - dayNumber(b));
+}
+
+export function minuteOfDay(time: string | null): number | null {
+	const m = /^(\d{1,2}):(\d{2})$/.exec(time ?? '');
+	return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+/** Smaller is a better pairing: a shared reference beats everything, then date, then time of day. */
+function score(row: StatementRow, entry: LedgerEntry): number {
+	if (row.refNo && entry.refNo === row.refNo) return -1;
+	const rowMinutes = minuteOfDay(row.time);
+	const timeGap =
+		rowMinutes !== null && entry.minuteOfDay !== null
+			? Math.abs(rowMinutes - entry.minuteOfDay)
+			: 720;
+	return daysBetween(row.date, entry.date) * 10_000 + timeGap;
+}
+
+export function reconcile(input: ReconcileInput): ReconcileResult {
+	const { rows, entries, periodStart, periodEnd } = input;
+
+	const pairs: { rowIndex: number; entryIndex: number; score: number }[] = [];
+	rows.forEach((row, rowIndex) => {
+		entries.forEach((entry, entryIndex) => {
+			if (entry.amount !== row.amount) return;
+			const sameRef = !!row.refNo && entry.refNo === row.refNo;
+			if (!sameRef && daysBetween(row.date, entry.date) > MATCH_WINDOW_DAYS) return;
+			pairs.push({ rowIndex, entryIndex, score: score(row, entry) });
+		});
+	});
+	pairs.sort((a, b) => a.score - b.score || a.rowIndex - b.rowIndex);
+
+	const entryOfRow = new Map<number, number>();
+	const rowOfEntry = new Map<number, number>();
+	for (const pair of pairs) {
+		if (entryOfRow.has(pair.rowIndex) || rowOfEntry.has(pair.entryIndex)) continue;
+		entryOfRow.set(pair.rowIndex, pair.entryIndex);
+		rowOfEntry.set(pair.entryIndex, pair.rowIndex);
+	}
+
+	const matched: MatchedRow[] = [...entryOfRow.entries()]
+		.sort(([a], [b]) => a - b)
+		.map(([rowIndex, entryIndex]) => ({
+			rowIndex,
+			row: rows[rowIndex],
+			entry: entries[entryIndex]
+		}));
+
+	const missing: MissingRow[] = [];
+	rows.forEach((row, rowIndex) => {
+		if (entryOfRow.has(rowIndex)) return;
+		const elsewhere =
+			input.otherEntries
+				.filter(
+					(e) => e.amount === row.amount && daysBetween(e.date, row.date) <= MATCH_WINDOW_DAYS
+				)
+				.sort((a, b) => score(row, a) - score(row, b))[0] ?? null;
+		missing.push({ rowIndex, row, elsewhere, cancelsWith: null });
+	});
+	pairOffsettingRows(missing);
+	// A row that cancels out needs no home, so a same-amount hint on another account would only mislead.
+	for (const m of missing) if (m.cancelsWith !== null) m.elsewhere = null;
+
+	const inPeriod = (date: ISODateString) =>
+		(!periodStart || date >= periodStart) && (!periodEnd || date <= periodEnd);
+	const nearEdge = (date: ISODateString) =>
+		(!!periodStart && daysBetween(date, periodStart) <= MATCH_WINDOW_DAYS) ||
+		(!!periodEnd && daysBetween(date, periodEnd) <= MATCH_WINDOW_DAYS);
+
+	const extra: ExtraEntry[] = [];
+	entries.forEach((entry, entryIndex) => {
+		if (rowOfEntry.has(entryIndex) || !inPeriod(entry.date)) return;
+		const twin =
+			matched
+				.filter(
+					(m) =>
+						m.entry.amount === entry.amount &&
+						(daysBetween(m.entry.date, entry.date) <= MATCH_WINDOW_DAYS ||
+							(!!entry.refNo && m.entry.refNo === entry.refNo))
+				)
+				.sort(
+					(a, b) => daysBetween(a.entry.date, entry.date) - daysBetween(b.entry.date, entry.date)
+				)[0]?.entry ?? null;
+		extra.push({ entry, duplicateOf: twin, nearEdge: !twin && nearEdge(entry.date) });
+	});
+	extra.sort((a, b) => b.entry.date.localeCompare(a.entry.date));
+
+	return { matched, missing, extra };
+}
+
+/** A charge and its reversal both missing from the ledger cancel out: nothing needs recording. */
+function pairOffsettingRows(missing: MissingRow[]): void {
+	for (const debit of missing) {
+		if (debit.row.amount >= 0 || debit.cancelsWith !== null) continue;
+		const credit = missing.find(
+			(c) =>
+				c.cancelsWith === null &&
+				c.row.amount === -debit.row.amount &&
+				daysBetween(c.row.date, debit.row.date) <= CANCEL_WINDOW_DAYS
+		);
+		if (!credit) continue;
+		debit.cancelsWith = credit.rowIndex;
+		credit.cancelsWith = debit.rowIndex;
+	}
+}

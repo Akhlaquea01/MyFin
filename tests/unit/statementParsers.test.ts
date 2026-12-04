@@ -1,0 +1,188 @@
+import { describe, it, expect } from 'vitest';
+import {
+	checkStatement,
+	detectStatementKind,
+	parseHdfcAccountTable,
+	parseStatementLines
+} from '../../src/domain/reconcile/statementParsers';
+import { StatementParseError } from '../../src/domain/reconcile/types';
+
+// Invented statements that keep the real layouts' quirks; totals are internally consistent.
+const SBI = [
+	'GSTIN of SBI Card : 00AAAAA0000A0Z0  Stmt/Debit Note/Credit Note/Tax Invoice',
+	'XXXX XXXX XXXX XX07',
+	'3,000.00  1,589.82  2,150.00  0.00  3,560.18',
+	'Date  Transaction Details  Amount ( ` )',
+	'for Statement Period: 04 Nov 26 to 03 Dec 26',
+	'04 Nov 26  PAYMENT RECEIVED 000DP0000000000000000  1,001.00  C',
+	'03 Nov 26  SBR ANNUAL FEE REVERSA(EXCL TAX  89.82)  499.00  C',
+	'IGST CR @ 18.00%  89.82  C',
+	'TRANSACTIONS FOR SOMEONE',
+	'03 Nov 26  UPI-Flipkart  156.00  D',
+	'05 Nov 26  UPI-Chai point  1,250.00  D',
+	'08 Nov 26  FlipkartInternetPrivat  IN  744.00  D',
+	'Transactions highlighted in grey color, if any, do not form part of Purchases & Other Debits',
+	'12 Nov 26  A LINE AFTER THE TABLE  999.00  D'
+];
+
+const HDFC_CARD = [
+	'DUPLICATE Regalia Gold Credit Card Statement',
+	'HSN Code: 997113  HDFC Bank Credit Cards GSTIN: 00AAAAA0000A0Z0',
+	'Credit Card No.  400000XXXXXX1234',
+	'Billing Period  19 Oct, 2026 - 18 Nov, 2026',
+	'C-1,000.00  C500.00  +  C3,200.00  +  C0.00  =  C3,700.00',
+	'Domestic Transactions',
+	'DATE & TIME  TRANSACTION DESCRIPTION  REWARDS  AMOUNT  PI',
+	'MYNTRA DESIGNS PRIVATEL Bangalore (Ref#',
+	'18/10/2026| 00:00  - 25  + C 500.00  l',
+	'VT262930075028390000127)',
+	'01/11/2026| 18:18  EMI  WWW AMAZON INGURGAON  + 935  C 2,000.00  l',
+	'05/11/2026| 00:00  OFFUS EMI,PROCNG FEE,00000000001478 (Ref# 09999999981105000169265)  C 1,200.00  l'
+];
+
+const HDFC_ACCOUNT = [
+	'HDFC BANK LIMITED',
+	'Account No  :  50100000001234  OTHER',
+	'From : 01/11/2026  To : 30/11/2026  Statement of account',
+	'Date  Narration  Chq./Ref.No.  Value Dt  Withdrawal Amt.  Deposit Amt.  Closing Balance',
+	'01/11/26  UPI-ZERODHA BROKING LIMI-***  0000111054666191  01/11/26  800.00  9,200.00',
+	'.BRK@VALIDICICI-ICIC0DC0099-111054666191',
+	'01/11/26  UPI-AMAN-PAYMENT FROM PHONE  0000411051143300  01/11/26  5,000.00  14,200.00',
+	'03/11/26  NEFT CR-BANK-ACME LTD-SALARY  YESF363116929547  03/11/26  2,000.00  16,200.00',
+	'03/11/26  EMI 453413649 CHQ S45  0000000000000  03/11/26  1,200.00  15,000.00',
+	'STATEMENT SUMMARY :-',
+	'Opening Balance  Dr Count  Cr Count  Debits  Credits  Closing Bal',
+	'10,000.00  2  2  2,000.00  7,000.00  15,000.00'
+];
+
+describe('detectStatementKind', () => {
+	it('recognises each supported statement', () => {
+		expect(detectStatementKind(SBI)).toBe('sbi-card');
+		expect(detectStatementKind(HDFC_CARD)).toBe('hdfc-card');
+		expect(detectStatementKind(HDFC_ACCOUNT)).toBe('hdfc-account');
+	});
+
+	it('refuses a document it does not know', () => {
+		expect(() => parseStatementLines(['Some other bank', 'Page 1'])).toThrow(StatementParseError);
+	});
+});
+
+describe('SBI Card', () => {
+	const parsed = parseStatementLines(SBI);
+
+	it('reads the card, period and signed rows, stopping at the end of the table', () => {
+		expect(parsed.lastDigits).toBe('07');
+		expect([parsed.periodStart, parsed.periodEnd]).toEqual(['2026-11-04', '2026-12-03']);
+		expect(parsed.rows.map((r) => r.amount)).toEqual([
+			100100, 49900, 8982, -15600, -125000, -74400
+		]);
+	});
+
+	it('gives an undated tax line the date of the row above it', () => {
+		const tax = parsed.rows.find((r) => r.description.startsWith('IGST'));
+		expect(tax?.date).toBe('2026-11-03');
+	});
+
+	it('proves it read everything when the rows add up to the printed totals', () => {
+		expect(checkStatement(parsed)).toMatchObject({
+			complete: true,
+			parsedDebits: 215000,
+			parsedCredits: 158982
+		});
+	});
+
+	it('shows incompleteness when a row is lost', () => {
+		const lost = parseStatementLines(SBI.filter((l) => !l.includes('Chai point')));
+		expect(checkStatement(lost).complete).toBe(false);
+	});
+});
+
+describe('HDFC credit card', () => {
+	const parsed = parseStatementLines(HDFC_CARD);
+
+	it('reads the card, billing period, times and signs ("+ C" is a credit)', () => {
+		expect(parsed.lastDigits).toBe('1234');
+		expect([parsed.periodStart, parsed.periodEnd]).toEqual(['2026-10-19', '2026-11-18']);
+		expect(parsed.rows.map((r) => [r.date, r.time, r.amount])).toEqual([
+			['2026-10-18', '00:00', 50000],
+			['2026-11-01', '18:18', -200000],
+			['2026-11-05', '00:00', -120000]
+		]);
+	});
+
+	it('joins a description wrapped above and below the date line, and drops reward points', () => {
+		expect(parsed.rows[0].description).toBe(
+			'MYNTRA DESIGNS PRIVATEL Bangalore (Ref# VT262930075028390000127)'
+		);
+		expect(parsed.rows[1].description).toBe('WWW AMAZON INGURGAON');
+	});
+
+	it('matches the totals printed on the statement', () => {
+		expect(checkStatement(parsed)).toMatchObject({ complete: true, declared: { debits: 320000 } });
+	});
+});
+
+describe('HDFC bank account (PDF text)', () => {
+	const parsed = parseStatementLines(HDFC_ACCOUNT);
+
+	it('tells money in from money out using the running balance', () => {
+		expect(parsed.rows.map((r) => r.amount)).toEqual([-80000, 500000, 200000, -120000]);
+		expect(parsed.warnings).toEqual([]);
+	});
+
+	it('reads account digits, period, the UPI reference and ignores wrapped narration lines', () => {
+		expect(parsed.lastDigits).toBe('1234');
+		expect([parsed.periodStart, parsed.periodEnd]).toEqual(['2026-11-01', '2026-11-30']);
+		expect(parsed.rows[0]).toMatchObject({
+			refNo: '111054666191',
+			description: expect.any(String)
+		});
+		expect(parsed.rows[2].refNo).toBeNull();
+	});
+
+	it('checks amounts and counts against the statement summary', () => {
+		expect(checkStatement(parsed)).toMatchObject({ complete: true });
+	});
+
+	it('flags a missing row from the broken balance chain and from the totals', () => {
+		const lost = parseStatementLines(HDFC_ACCOUNT.filter((l) => !l.includes('AMAN')));
+		expect(lost.warnings.join()).toMatch(/running balance does not follow/);
+		expect(checkStatement(lost).complete).toBe(false);
+	});
+});
+
+describe('HDFC account CSV/Excel', () => {
+	const records = [
+		{
+			Date: '01/11/26',
+			Narration: 'UPI-ZERODHA',
+			'Chq./Ref.No.': '0000111054666191',
+			'Value Dt': '01/11/26',
+			'Withdrawal Amt.': '800.00',
+			'Deposit Amt.': '',
+			'Closing Balance': '9200.00'
+		},
+		{
+			Date: '03/11/26',
+			Narration: 'NEFT CR-ACME-SALARY',
+			'Chq./Ref.No.': 'YESF363116929547',
+			'Value Dt': '03/11/26',
+			'Withdrawal Amt.': '',
+			'Deposit Amt.': '2,000.00',
+			'Closing Balance': '11200.00'
+		},
+		{ Date: '********', Narration: '' }
+	];
+
+	it('reads dated rows by column, signing from the column the amount is in', () => {
+		const parsed = parseHdfcAccountTable(records);
+		expect(parsed.rows.map((r) => r.amount)).toEqual([-80000, 200000]);
+		expect(parsed.rows[0].refNo).toBe('111054666191');
+		expect([parsed.periodStart, parsed.periodEnd]).toEqual(['2026-11-01', '2026-11-03']);
+		expect(parsed.warnings).toEqual([]);
+	});
+
+	it('names the columns it needs when they are missing', () => {
+		expect(() => parseHdfcAccountTable([{ Foo: 'x' }])).toThrow(/Withdrawal/);
+	});
+});

@@ -40,7 +40,7 @@ describe('hubForPath', () => {
 	});
 
 	it('groups Import, Export and Backup under Data', () => {
-		for (const path of ['/import', '/import/bulk-text', '/export', '/backup']) {
+		for (const path of ['/import', '/import/bulk-text', '/reconcile', '/export', '/backup']) {
 			expect(hubForPath(path, false)!.hub.id, path).toBe('data');
 		}
 	});
