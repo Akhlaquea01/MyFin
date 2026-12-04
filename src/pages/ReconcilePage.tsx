@@ -256,7 +256,7 @@ export function ReconcilePage() {
 					<input
 						ref={fileInputRef}
 						type="file"
-						accept=".pdf,.csv,.xlsx,application/pdf"
+						accept=".pdf,.csv,.xls,.xlsx,application/pdf,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 						className="hidden"
 						onChange={(e) => void handleFile(e)}
 					/>

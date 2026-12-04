@@ -167,6 +167,13 @@ test('reads an HDFC account download in the old .xls format', async ({ page }) =
 
 	await openScreen(page, 'Data', 'Check statement');
 	await expect(page.getByRole('heading', { name: 'Check a statement' })).toBeVisible();
+	// setInputFiles ignores the picker's filter, so check what the file dialog will offer.
+	for (const type of ['.pdf', '.csv', '.xls', '.xlsx']) {
+		await expect(page.locator('input[type="file"]')).toHaveAttribute(
+			'accept',
+			new RegExp(`(^|,)\\${type}(,|$)`)
+		);
+	}
 	await page.locator('input[type="file"]').setInputFiles(path);
 	await expect(page.getByText(/Every line was read/)).toBeVisible();
 	await expect(page.getByText(/HDFC Bank account •• 1234/)).toBeVisible();
