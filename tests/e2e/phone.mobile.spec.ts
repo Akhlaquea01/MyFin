@@ -115,7 +115,7 @@ const noSideScroll = (page: Page) =>
 const MESSAGE = 'Rs.250.00 debited from A/c XX1234 to SWIGGY';
 
 async function quickAdd(page: Page) {
-	await page.goto('/quick-add');
+	await page.goto('/paste');
 	await page.getByLabel('Paste a payment notification').fill(MESSAGE);
 	await page.getByRole('button', { name: 'Parse' }).click();
 }

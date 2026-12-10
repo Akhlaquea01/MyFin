@@ -34,7 +34,7 @@ export interface SharedPayload {
 /** Where a share goes: a photo to the new-transaction screen, a statement to Import or Check
  *  statement, text to Quick Add. */
 export interface ShareDestination {
-	to: '/transactions/new' | '/import' | '/reconcile' | '/quick-add';
+	to: '/transactions/new' | '/import' | '/reconcile' | '/paste';
 	state: { sharedFile: File } | { sharedText: string };
 }
 
@@ -51,7 +51,7 @@ export function resolveShareDestination(payload: SharedPayload): ShareDestinatio
 			state: { sharedFile: payload.statement }
 		};
 	}
-	if (payload.sharedText) return { to: '/quick-add', state: { sharedText: payload.sharedText } };
+	if (payload.sharedText) return { to: '/paste', state: { sharedText: payload.sharedText } };
 	return null;
 }
 

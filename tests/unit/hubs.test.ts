@@ -10,10 +10,6 @@ describe('hubForPath', () => {
 		expect(match.items.map((i) => i.label)).toContain('Forecast');
 	});
 
-	it('does not mistake Budget vs. Actual for Budgets', () => {
-		expect(hubForPath('/import/bulk-text', false)!.active.label).toBe('Bulk import');
-	});
-
 	it('puts a page below a screen under that screen', () => {
 		expect(hubForPath('/transactions/new', false)!.active.label).toBe('Transactions');
 		expect(hubForPath('/transactions/transfer', false)!.hub.id).toBe('money');
@@ -37,14 +33,7 @@ describe('hubForPath', () => {
 	});
 
 	it('groups Import, Export and Backup under Data', () => {
-		for (const path of [
-			'/import',
-			'/quick-add',
-			'/import/bulk-text',
-			'/reconcile',
-			'/export',
-			'/backup'
-		]) {
+		for (const path of ['/import', '/paste', '/reconcile', '/export', '/backup']) {
 			expect(hubForPath(path, false)!.hub.id, path).toBe('data');
 		}
 	});

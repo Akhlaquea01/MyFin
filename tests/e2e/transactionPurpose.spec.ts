@@ -113,7 +113,7 @@ test('savings marked in Quick Add waits in Review, and confirming it adds the am
 	await expect(goalDialog).not.toBeVisible();
 	await expect(card(page, 'Holiday').getByText('(0%)')).toBeVisible();
 
-	await goTo(page, 'Quick Add', 'Quick Add');
+	await goTo(page, 'Paste messages', 'Paste messages');
 	await page
 		.getByLabel('Paste a payment notification')
 		.fill('Rs.1500.00 debited from A/c XX1234 to Monthly Saver Ref No 998');

@@ -30,7 +30,7 @@ test('an entry in Review can be edited in place, stays in the queue, and can the
 	await accountDialog.getByRole('button', { name: 'Add account' }).click();
 	await expect(accountDialog).not.toBeVisible();
 
-	await goTo(page, 'Quick Add', 'Quick Add');
+	await goTo(page, 'Paste messages', 'Paste messages');
 	await page
 		.getByLabel('Paste a payment notification')
 		.fill('Rs.250.00 debited from A/c XX1234 to Coffee Shop Ref No 999');

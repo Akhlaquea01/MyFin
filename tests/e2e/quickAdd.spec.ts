@@ -45,7 +45,7 @@ test('Quick Add proposes a transaction from pasted text and it appears in review
 	await dialog.getByRole('button', { name: 'Add account' }).click();
 	await expect(dialog).not.toBeVisible();
 
-	await goTo(page, 'Quick Add', 'Quick Add');
+	await goTo(page, 'Paste messages', 'Paste messages');
 	await page
 		.getByLabel('Paste a payment notification')
 		.fill('Rs.250.00 debited from A/c XX1234 to Coffee Shop Ref No 999');
@@ -90,7 +90,7 @@ test.describe('Quick Add card auto-match', () => {
 		await page.getByRole('menuitem', { name: 'Archive' }).click();
 
 		// --- Single match: pre-selected, with a reason shown, and still overridable (FR-002/FR-005) ---
-		await goTo(page, 'Quick Add', 'Quick Add');
+		await goTo(page, 'Paste messages', 'Paste messages');
 		await page
 			.getByLabel('Paste a payment notification')
 			.fill('Rs.500.00 debited from card ending 4321 at Amazon');

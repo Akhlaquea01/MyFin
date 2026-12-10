@@ -37,7 +37,7 @@ async function addCategory(page: Page, name: string) {
 
 /** Pastes a Quick Add message for `merchant`/`amount` and confirms it into the review queue. */
 async function quickAdd(page: Page, accountName: string, merchant: string, amount: string) {
-	await goTo(page, 'Quick Add', 'Quick Add');
+	await goTo(page, 'Paste messages', 'Paste messages');
 	await page
 		.getByLabel('Paste a payment notification')
 		.fill(`Rs.${amount} debited from A/c XX1234 to ${merchant} Ref No ${Math.random()}`);

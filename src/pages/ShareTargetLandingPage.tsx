@@ -30,7 +30,7 @@ export function ShareTargetLandingPage() {
 				navigate(destination.to, { replace: true, state: destination.state });
 			} else {
 				toast.error("Couldn't retrieve the shared content.");
-				navigate('/quick-add', { replace: true });
+				navigate('/paste', { replace: true });
 			}
 		}
 
@@ -43,7 +43,7 @@ export function ShareTargetLandingPage() {
 
 		const id = searchParams.get('id');
 		if (!id) {
-			navigate('/quick-add', { replace: true });
+			navigate('/paste', { replace: true });
 			return;
 		}
 
@@ -53,7 +53,7 @@ export function ShareTargetLandingPage() {
 			.then(forward)
 			.catch(() => {
 				toast.error("Couldn't retrieve the shared content. You can paste it into Quick Add.");
-				navigate('/quick-add', { replace: true });
+				navigate('/paste', { replace: true });
 			});
 		// Runs once per landing — the `id` identifies a single, one-time-consumable share.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
