@@ -18,7 +18,14 @@ import { useSession } from '../context/SessionContext';
 import { AccountRepository } from '../data/dexie/accountRepository';
 import { MAX_IMPORT_FILE_BYTES } from '../data/io/importService';
 import { readCsvGrid, readXlsGrid, readXlsxGrid } from '../data/io/statementTable';
-import { ImageOnlyPdfError, PdfPasswordError, readPdfLines } from '../data/io/statementPdf';
+import {
+	ImageOnlyPdfError,
+	OcrNoTextError,
+	OcrUnavailableError,
+	PdfPasswordError,
+	readPdfLines,
+	readPdfLinesWithOcr
+} from '../data/io/statementPdf';
 import {
 	addMissingRows,
 	deleteEntry,
@@ -26,6 +33,7 @@ import {
 	reconcileStatement
 } from '../data/io/statementReconcileService';
 import { useConfirm } from '../lib/confirm';
+import { isNativeApp } from '../lib/native/platform';
 import type { Account } from '../domain/entities';
 import type { LedgerEntry, ReconcileResult } from '../domain/reconcile/reconcileEngine';
 import {
@@ -74,12 +82,21 @@ export function ReconcilePage() {
 	// A password-protected PDF waits here for its password.
 	const [locked, setLocked] = useState<{ data: ArrayBuffer; wrong: boolean } | null>(null);
 	const [password, setPassword] = useState('');
+	// A picture-only PDF waits here until the person chooses to read it with OCR.
+	const [scanned, setScanned] = useState<{ data: ArrayBuffer; password?: string } | null>(null);
+	// Page 0 while the engine loads.
+	const [ocrPage, setOcrPage] = useState<{ page: number; pages: number } | null>(null);
+	const [readByOcr, setReadByOcr] = useState(false);
+	const ocrAbort = useRef<AbortController | null>(null);
 	const fileInputRef = useRef<HTMLInputElement>(null);
 
 	useEffect(() => {
 		void AccountRepository.list(key, false).then(setAccounts);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
+
+	// Leaving the page stops a running OCR rather than letting it finish in the background.
+	useEffect(() => () => ocrAbort.current?.abort(), []);
 
 	const accountName = useMemo(() => new Map(accounts.map((a) => [a.id, a.name])), [accounts]);
 	const check = useMemo(() => (statement ? checkStatement(statement) : null), [statement]);
@@ -121,11 +138,48 @@ export function ReconcilePage() {
 		} catch (err) {
 			if (err instanceof PdfPasswordError) {
 				setLocked({ data, wrong: err.incorrect });
-			} else if (err instanceof ImageOnlyPdfError || err instanceof StatementParseError) {
+			} else if (err instanceof ImageOnlyPdfError) {
+				setLocked(null);
+				setScanned({ data, password: pdfPassword });
+			} else if (err instanceof StatementParseError) {
 				setError(err.message);
 			} else {
 				setError(errorText(err, 'Could not read this PDF.'));
 			}
+		}
+	}
+
+	async function readWithOcr() {
+		if (!scanned) return;
+		const controller = new AbortController();
+		ocrAbort.current = controller;
+		setError('');
+		setBusy(true);
+		setOcrPage({ page: 0, pages: 0 });
+		try {
+			const lines = await readPdfLinesWithOcr(scanned.data, scanned.password, {
+				signal: controller.signal,
+				onPage: (page, pages) => setOcrPage({ page, pages })
+			});
+			await loadStatement(parseStatementLines(lines));
+			setReadByOcr(true);
+			setScanned(null);
+		} catch (err) {
+			if (controller.signal.aborted) return;
+			if (err instanceof StatementParseError) {
+				setError(
+					'Text recognition read the pages, but they do not look like a supported statement: ' +
+						err.message
+				);
+			} else if (err instanceof OcrUnavailableError || err instanceof OcrNoTextError) {
+				setError(err.message);
+			} else {
+				setError(errorText(err, 'Could not read this PDF.'));
+			}
+		} finally {
+			if (ocrAbort.current === controller) ocrAbort.current = null;
+			setOcrPage(null);
+			setBusy(false);
 		}
 	}
 
@@ -137,6 +191,8 @@ export function ReconcilePage() {
 		setStatement(null);
 		setResult(null);
 		setLocked(null);
+		setScanned(null);
+		setReadByOcr(false);
 		if (file.size > MAX_IMPORT_FILE_BYTES) {
 			setError('This file is too large to read.');
 			return;
@@ -296,6 +352,45 @@ export function ReconcilePage() {
 						</form>
 					)}
 
+					{scanned && (
+						<div className="flex flex-col gap-2 rounded-md border p-3 text-sm">
+							<p>
+								This PDF's pages are pictures (a scan or a printed copy), so there is no text to
+								read directly. MyFin can read them with text recognition (OCR) on this device. It
+								takes a few seconds per page.
+							</p>
+							{!isNativeApp() && (
+								<p className="text-muted-foreground">
+									The first time, this downloads about 4 MB. After that it works offline.
+								</p>
+							)}
+							<p className="text-muted-foreground">
+								A CSV or Excel download from net banking is quicker and exact, if you can get one.
+							</p>
+							{ocrPage ? (
+								<div className="flex items-center gap-3">
+									<p role="status" aria-live="polite">
+										{ocrPage.page > 0
+											? `Reading page ${ocrPage.page} of ${ocrPage.pages}…`
+											: 'Loading text recognition…'}
+									</p>
+									<Button type="button" variant="outline" onClick={() => ocrAbort.current?.abort()}>
+										Cancel
+									</Button>
+								</div>
+							) : (
+								<Button
+									type="button"
+									className="w-fit"
+									disabled={busy}
+									onClick={() => void readWithOcr()}
+								>
+									Read with OCR
+								</Button>
+							)}
+						</div>
+					)}
+
 					{statement && check && (
 						<div className="flex flex-col gap-2 rounded-md border p-3 text-sm">
 							<p>
@@ -306,6 +401,12 @@ export function ReconcilePage() {
 									` · ${shortDate(statement.periodStart)} to ${shortDate(statement.periodEnd)}`}
 								{` · ${statement.rows.length} lines`}
 							</p>
+							{readByOcr && (
+								<p className="text-amber-700 dark:text-amber-400">
+									Read by text recognition (OCR): check amounts and dates that look wrong against
+									the statement before adding or deleting anything.
+								</p>
+							)}
 							{check.complete === true && (
 								<p className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
 									<CheckCircle2 className="size-4" /> Every line was read:{' '}
