@@ -84,6 +84,31 @@ describe('financialHealthService against Dexie (via the existing analyticsEngine
 		expect(january.budgetAdherence).toBeCloseTo(50); // 1 of 2 within limit
 	});
 
+	it('counts a refund as less spending, not as income, in the savings rate', async () => {
+		await TransactionRepository.create(
+			key,
+			{ accountId, date: '2026-01-10', amount: 50000, type: 'income' },
+			[{ categoryId: salaryId, amount: 50000 }]
+		);
+		await TransactionRepository.create(
+			key,
+			{ accountId, date: '2026-01-05', amount: -30000, type: 'expense' },
+			[{ categoryId: groceriesId, amount: -30000 }]
+		);
+		await TransactionRepository.create(
+			key,
+			{ accountId, date: '2026-01-07', amount: 10000, type: 'income' },
+			[{ categoryId: groceriesId, amount: 10000 }]
+		);
+
+		const [jan] = await getFinancialHealthTrend(key, '2026-01-01', '2026-01-31');
+
+		expect(jan.income).toBe(50000);
+		expect(jan.expense).toBe(20000);
+		// (50,000 - 20,000) / 50,000, where counting the refund as income gave 30,000 / 60,000.
+		expect(jan.savingsRate).toBeCloseTo(0.6);
+	});
+
 	it('reports null ratios for a month with only expense transactions (quickstart Scenario 2)', async () => {
 		await TransactionRepository.create(
 			key,

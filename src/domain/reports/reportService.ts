@@ -20,7 +20,8 @@ export async function generateReportSummary(
 	const range = resolveReportPeriodRange(period);
 
 	const [trend, breakdown, snapshots] = await Promise.all([
-		incomeExpenseTrend(key, range.periodStart, range.periodEnd),
+		// Netted the way the category list is, so total spent equals the sum of its categories.
+		incomeExpenseTrend(key, range.periodStart, range.periodEnd, { netRefunds: true }),
 		categoryBreakdown(key, range.periodStart, range.periodEnd),
 		NetWorthSnapshotRepository.list(key)
 	]);

@@ -186,9 +186,10 @@ item's `actualAmount` with no transactions behind it; they now record real spend
 3. **`releaseMatches` trusts a 25-day window** (G-17): an event is only looked for among paid events due within
    25 days of the entry's current or previous date, which is wider than either matching window. A paid event
    whose entry was moved by a path that does not pass the old date would not be freed.
-4. **The Analytics category chart and the monthly income/expense trend now differ by the month's refunds**
-   (G-16): the chart nets a refund against its category; the trend keeps cash-flow meaning, where a refund is
-   money in. On the Dashboard, the spending-by-category chart and the month's expense figure can therefore differ by that month's refunds.
+4. ~~**The Analytics category chart and the monthly income/expense trend now differ by the month's refunds**
+   (G-16)~~ — resolved 2026-12-10 (owner's choice): the Analytics income/expense trend, the period Report and
+   the Financial Health score now take a refund off money out, as the Dashboard and Budgets already did, so
+   each total equals its category chart and the savings rate is no longer understated. Net flow is unchanged.
 5. **Messages waiting for an account are capped at 100** (the oldest are dropped), the same cap as the unreadable
    list; the phone's own queue has its own cap.
 
