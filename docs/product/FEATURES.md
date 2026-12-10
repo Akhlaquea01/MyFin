@@ -522,11 +522,11 @@ A pass over the app's flows (onboarding, lock, entry, Review, backup, notificati
 The Android-side code below compiled only against stand-ins for the Android and Capacitor APIs here (there is no Android SDK on the dev machine); the GitHub Actions APK build is the first real compile, and the behaviour needs trying on a phone:
 
 - **Automatic backups to a folder** — `NativeBackupFolderPlugin.java` (Storage Access Framework: pick a folder once, write a new encrypted file per scheduled backup).
-- **Sharing a CSV or Excel statement into the app** — `NativeSharePlugin.java` and the manifest filter; the file opens in Import. A half-filled form is protected by a confirmation before any share replaces it.
+- **Sharing a statement into the app** — `NativeSharePlugin.java` and the manifest filter; a CSV or `.xlsx` opens in Import, a PDF or legacy `.xls` in Check statement (Feature 030). A half-filled form is protected by a confirmation before any share replaces it.
 
 ### Not done
 
-- Other currencies: MyFin is INR-only (the sign is shown, but parsing and storage assume rupees). Sharing a PDF statement is not supported either, because Import reads CSV and Excel only.
+- Other currencies: MyFin is INR-only (the sign is shown, but parsing and storage assume rupees).
 
 ### Domain Engine & Architecture
 
