@@ -1,9 +1,11 @@
-import { Info, Compass } from 'lucide-react';
+import { Info, Compass, Share2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { AppUpdateCard } from '../components/AppUpdateCard';
 import { useQuickTour } from '../hooks/useQuickTour';
 import { isNativeAppUpdateAvailable } from '../lib/native/nativeAppUpdate';
+import { shareAppLink } from '../lib/shareAppLink';
 
 const CAPABILITIES = [
 	'Encrypted double-sided ledger with split transactions',
@@ -22,8 +24,16 @@ const CAPABILITIES = [
 	'Starter setup template export & import'
 ];
 
-// About page: version, creator, description, a shortcut back into the quick tour and, in the
-// Android app, the update check.
+async function handleShare() {
+	try {
+		if ((await shareAppLink()) === 'copied') toast.success('Download link copied.');
+	} catch {
+		toast.error('Could not share the download link.');
+	}
+}
+
+// About page: version, creator, description, sharing the APK link, a shortcut back into the quick
+// tour and, in the Android app, the update check.
 export function AboutPage() {
 	const { startTour } = useQuickTour();
 
@@ -50,6 +60,20 @@ export function AboutPage() {
 						<dt className="text-muted-foreground">Created by</dt>
 						<dd>Akhlaque</dd>
 					</dl>
+				</CardContent>
+			</Card>
+
+			<Card className="mb-6">
+				<CardHeader>
+					<CardTitle className="text-base">Share MyFin</CardTitle>
+				</CardHeader>
+				<CardContent className="flex flex-col gap-4">
+					<p className="text-sm text-muted-foreground">
+						Send someone the link to download the latest Android app.
+					</p>
+					<Button type="button" variant="outline" onClick={handleShare} className="w-fit">
+						<Share2 className="mr-2 h-4 w-4" /> Share app
+					</Button>
 				</CardContent>
 			</Card>
 
