@@ -26,7 +26,11 @@ function minuteOfDayFrom(txnAt: number | null | undefined): number | null {
 	return d.getHours() * 60 + d.getMinutes();
 }
 
-function toLedgerEntry(tx: Transaction, merchantNames: Map<string, string>): LedgerEntry {
+function toLedgerEntry(
+	tx: Transaction,
+	merchantNames: Map<string, string>,
+	linkedIds: Set<string>
+): LedgerEntry {
 	const merchant = tx.merchantId ? merchantNames.get(tx.merchantId) : undefined;
 	return {
 		id: tx.id,
@@ -36,7 +40,8 @@ function toLedgerEntry(tx: Transaction, merchantNames: Map<string, string>): Led
 		label: merchant ?? tx.notes ?? tx.capture?.text.slice(0, 60) ?? '',
 		refNo: tx.capture?.refNo ?? extractRefNo(tx.notes ?? ''),
 		minuteOfDay: minuteOfDayFrom(tx.capture?.txnAt),
-		locked: tx.type === 'transfer' || tx.transferPairId !== null
+		// Linked to a loan, bill payment or trade: offered as "Open", not a fix that would then be refused.
+		locked: tx.type === 'transfer' || tx.transferPairId !== null || linkedIds.has(tx.id)
 	};
 }
 
@@ -54,22 +59,24 @@ export async function reconcileStatement(
 		.reverse()[0];
 	if (!first || !last) return { matched: [], missing: [], extra: [] };
 
-	const [all, merchants] = await Promise.all([
+	const [all, merchants, linkKinds] = await Promise.all([
 		TransactionRepository.search(key, {
 			dateFrom: shiftDays(first, -MATCH_WINDOW_DAYS),
 			dateTo: shiftDays(last, MATCH_WINDOW_DAYS)
 		}),
-		MerchantRepository.list(key)
+		MerchantRepository.list(key),
+		TransactionRepository.linkKindsByTransaction(key)
 	]);
 	const merchantNames = new Map(merchants.map((m) => [m.id, m.name]));
+	const linkedIds = new Set(linkKinds.keys());
 	// Opening-balance corrections are not statement lines, so they are never "extra".
 	const usable = all.filter((tx) => tx.source !== 'balance_adjustment');
 	const entries = usable
 		.filter((tx) => tx.accountId === accountId)
-		.map((tx) => toLedgerEntry(tx, merchantNames));
+		.map((tx) => toLedgerEntry(tx, merchantNames, linkedIds));
 	const otherEntries = usable
 		.filter((tx) => tx.accountId !== accountId)
-		.map((tx) => toLedgerEntry(tx, merchantNames));
+		.map((tx) => toLedgerEntry(tx, merchantNames, linkedIds));
 
 	return reconcile({
 		rows: parsed.rows,

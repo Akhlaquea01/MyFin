@@ -27,14 +27,14 @@ export function parseSharedText(fields: {
 export interface SharedPayload {
 	sharedText: string | null;
 	file: File | null;
-	/** A bank statement (CSV or Excel) shared in from another app — Android only. */
+	/** A bank statement (CSV, Excel or PDF) shared in from another app — Android only. */
 	statement?: File | null;
 }
 
-/** Where a share goes: a photo to the new-transaction screen, a statement to Import, text to
- *  Quick Add. */
+/** Where a share goes: a photo to the new-transaction screen, a statement to Import or Check
+ *  statement, text to Quick Add. */
 export interface ShareDestination {
-	to: '/transactions/new' | '/import' | '/quick-add';
+	to: '/transactions/new' | '/import' | '/reconcile' | '/quick-add';
 	state: { sharedFile: File } | { sharedText: string };
 }
 
@@ -45,9 +45,20 @@ export interface ShareDestination {
  */
 export function resolveShareDestination(payload: SharedPayload): ShareDestination | null {
 	if (payload.file) return { to: '/transactions/new', state: { sharedFile: payload.file } };
-	if (payload.statement) return { to: '/import', state: { sharedFile: payload.statement } };
+	if (payload.statement) {
+		return {
+			to: opensInCheckStatement(payload.statement) ? '/reconcile' : '/import',
+			state: { sharedFile: payload.statement }
+		};
+	}
 	if (payload.sharedText) return { to: '/quick-add', state: { sharedText: payload.sharedText } };
 	return null;
+}
+
+/** Import reads only CSV and .xlsx; a PDF or legacy .xls is a bank statement only Check statement reads. */
+function opensInCheckStatement(file: File): boolean {
+	const name = file.name.toLowerCase();
+	return name.endsWith('.pdf') || name.endsWith('.xls') || file.type === 'application/pdf';
 }
 
 /** Turns what the Android app handed over into the same shape the web share path produces. */

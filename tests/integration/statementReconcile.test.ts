@@ -3,6 +3,8 @@ import { db } from '../../src/data/dexie/db';
 import { AccountRepository } from '../../src/data/dexie/accountRepository';
 import { TransactionRepository } from '../../src/data/dexie/transactionRepository';
 import { TransactionEngine } from '../../src/domain/transactions/transactionEngine';
+import { LiabilityRepository } from '../../src/data/dexie/wealthRepository';
+import { recordLiabilityPayment } from '../../src/domain/wealth/wealthEngine';
 import {
 	addMissingRows,
 	deleteEntry,
@@ -116,6 +118,30 @@ describe('statement reconciliation (storage)', () => {
 		await expect(moveEntryToAccount(key, out.id, cardId)).rejects.toThrow(/transfer/);
 		await expect(deleteEntry(key, out.id)).rejects.toThrow(/transfer/);
 		expect(await TransactionRepository.getById(key, out.id)).not.toBeNull();
+	});
+
+	it('marks an entry tied to a loan payment as locked, so no Move or Delete is offered', async () => {
+		const liability = await LiabilityRepository.create(key, {
+			name: 'Home Loan',
+			type: 'loan',
+			outstandingBalance: 1_000_000,
+			emiAmount: 100_000,
+			emiDueDay: 5
+		});
+		await recordLiabilityPayment(key, {
+			liabilityId: liability.id,
+			amount: 50_000,
+			date: '2026-11-05',
+			accountId: bankId
+		});
+		const result = await reconcileStatement(
+			key,
+			cardId,
+			statement([
+				{ date: '2026-11-05', time: null, description: 'EMI', amount: -50_000, refNo: null }
+			])
+		);
+		expect(result.missing[0].elsewhere?.locked).toBe(true);
 	});
 
 	it('deletes a duplicate and brings the account balance back', async () => {

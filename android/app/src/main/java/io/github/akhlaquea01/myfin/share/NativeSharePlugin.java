@@ -133,11 +133,12 @@ public class NativeSharePlugin extends Plugin {
         return true;
     }
 
-    /** CSV and Excel files — what a bank's "download statement" produces. */
+    /** CSV, Excel and PDF files — what a bank's "download statement" produces. */
     private static boolean isStatementType(String type) {
         if (type == null) return false;
         String t = type.toLowerCase(Locale.ROOT);
-        return t.equals("text/csv")
+        return t.equals("application/pdf")
+                || t.equals("text/csv")
                 || t.equals("text/comma-separated-values")
                 || t.equals("application/csv")
                 || t.equals("application/vnd.ms-excel")
@@ -193,7 +194,7 @@ public class NativeSharePlugin extends Plugin {
         }
     }
 
-    /** Reads a shared CSV/Excel file. The file name matters: the import screen tells Excel from CSV by extension. */
+    /** Reads a shared statement file. The file name matters: the app picks the reader and screen by extension. */
     private ImageRead readStatement(Uri uri, String declaredType) {
         ContentResolver resolver = getContext().getContentResolver();
         try (InputStream input = resolver.openInputStream(uri)) {
@@ -210,9 +211,10 @@ public class NativeSharePlugin extends Plugin {
 
             String type = resolver.getType(uri);
             if (!isStatementType(type)) type = declaredType;
-            boolean excel = type != null && type.toLowerCase(Locale.ROOT).contains("spreadsheetml");
-            String name = displayName(resolver, uri, excel ? "statement.xlsx" : "statement.csv");
-            if (excel && !name.toLowerCase(Locale.ROOT).endsWith(".xlsx")) name = name + ".xlsx";
+            String extension = extensionFor(type);
+            String name = displayName(resolver, uri, "statement" + extension);
+            // The web side picks the reader (and the screen) by extension.
+            if (!name.toLowerCase(Locale.ROOT).endsWith(extension)) name = name + extension;
 
             JSObject file = new JSObject();
             file.put("name", name);
@@ -222,6 +224,14 @@ public class NativeSharePlugin extends Plugin {
         } catch (IOException | RuntimeException e) {
             return new ImageRead(null, "unreadable");
         }
+    }
+
+    private static String extensionFor(String type) {
+        String t = type == null ? "" : type.toLowerCase(Locale.ROOT);
+        if (t.equals("application/pdf")) return ".pdf";
+        if (t.contains("spreadsheetml")) return ".xlsx";
+        if (t.equals("application/vnd.ms-excel")) return ".xls";
+        return ".csv";
     }
 
     private static String displayName(ContentResolver resolver, Uri uri, String fallback) {
