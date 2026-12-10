@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -45,7 +46,8 @@ const appVersion = /^\d+\.\d+\.\d+$/.test(process.env.APP_VERSION ?? '')
  */
 const CSP = [
 	"default-src 'self'",
-	"script-src 'self'",
+	// 'wasm-unsafe-eval' lets the OCR engine compile WebAssembly; it does not allow JS eval.
+	"script-src 'self' 'wasm-unsafe-eval'",
 	"style-src 'self' 'unsafe-inline'",
 	"img-src 'self' data: blob:",
 	"font-src 'self' data:",
@@ -74,6 +76,49 @@ function cspPlugin(): Plugin {
 	};
 }
 
+/**
+ * Serves the OCR engine and English model at `/ocr/` (dev) and copies them into `dist/ocr/` (build),
+ * straight from node_modules so no binaries are committed. Self-hosted because `connect-src 'self'`
+ * forbids tesseract.js's CDN default. Kept out of the precache (see workbox below): the PWA fetches
+ * them on first OCR use, the APK carries them from install.
+ */
+function ocrAssetsPlugin(): Plugin {
+	const require = createRequire(import.meta.url);
+	const core = path.dirname(require.resolve('tesseract.js-core/package.json'));
+	const files: Record<string, string> = {
+		'worker.min.js': require.resolve('tesseract.js/dist/worker.min.js'),
+		// The `.js` + `.wasm` pairs, not the `.wasm.js` builds that inline the WASM as base64 (+0.4 MB each).
+		'tesseract-core-lstm.js': path.join(core, 'tesseract-core-lstm.js'),
+		'tesseract-core-lstm.wasm': path.join(core, 'tesseract-core-lstm.wasm'),
+		'tesseract-core-simd-lstm.js': path.join(core, 'tesseract-core-simd-lstm.js'),
+		'tesseract-core-simd-lstm.wasm': path.join(core, 'tesseract-core-simd-lstm.wasm'),
+		'eng.traineddata.gz':
+			require.resolve('@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz')
+	};
+	const types: Record<string, string> = {
+		'.js': 'text/javascript',
+		'.wasm': 'application/wasm',
+		'.gz': 'application/octet-stream'
+	};
+	return {
+		name: 'myfin-ocr-assets',
+		configureServer(server) {
+			server.middlewares.use('/ocr/', (req, res, next) => {
+				const name = (req.url ?? '').split('?')[0].replace(/^\//, '');
+				const file = Object.hasOwn(files, name) ? files[name] : undefined;
+				if (!file) return next();
+				res.setHeader('Content-Type', types[path.extname(name)] ?? 'application/octet-stream');
+				res.end(readFileSync(file));
+			});
+		},
+		generateBundle() {
+			for (const [name, file] of Object.entries(files)) {
+				this.emitFile({ type: 'asset', fileName: `ocr/${name}`, source: readFileSync(file) });
+			}
+		}
+	};
+}
+
 // `vite build --mode capacitor` is the Android build (see docs/deployment/BUILD.md). The APK bundles
 // every asset itself, so the PWA layer is switched off: a service worker would live in the
 // WebView's persistent storage across APK updates and keep serving the previous version's
@@ -85,6 +130,7 @@ export default defineConfig(({ mode }) => ({
 	},
 	plugins: [
 		cspPlugin(),
+		ocrAssetsPlugin(),
 		react(),
 		tailwindcss(),
 		VitePWA({
@@ -134,6 +180,17 @@ export default defineConfig(({ mode }) => ({
 				// including on first launch after install (SC-009).
 				// `mjs`: the statement reader's PDF worker, which must work offline too.
 				globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,webmanifest}'],
+				// OCR is ~4 MB that most people never need: fetched on first use, then kept by the
+				// runtime cache below so it works offline after that.
+				globIgnores: ['ocr/**'],
+				runtimeCaching: [
+					{
+						urlPattern: ({ url }) => url.pathname.startsWith('/ocr/'),
+						handler: 'CacheFirst',
+						// Versioned so an engine upgrade does not mix old and new files.
+						options: { cacheName: 'ocr-tesseract-7' }
+					}
+				],
 				// spec 017: the main bundle crossed workbox's 2 MiB default precache limit (just
 				// over, at ~2.0 MiB) once this feature's additions landed. Raised with headroom
 				// rather than excluding the chunk from precache — excluding it would leave the app
