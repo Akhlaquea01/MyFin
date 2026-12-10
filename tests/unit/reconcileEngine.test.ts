@@ -78,6 +78,20 @@ describe('reconcile', () => {
 		expect(result.missing).toEqual([]);
 	});
 
+	it('pairs every row it can, even when the nearest-date pairing would strand one', () => {
+		// Row A (Nov 13) is nearest to entry X (Nov 13), but row B (Nov 10) can only reach X.
+		// Pairing A with Y (Nov 16) and B with X matches both, instead of a false "missing" and "copy".
+		const x = entry({ date: '2026-11-13' });
+		const y = entry({ date: '2026-11-16' });
+		const result = run({
+			rows: [row({ date: '2026-11-13' }), row({ date: '2026-11-10' })],
+			entries: [x, y]
+		});
+		expect(result.missing).toEqual([]);
+		expect(result.extra).toEqual([]);
+		expect(result.matched.map((m) => m.entry.id)).toEqual([y.id, x.id]);
+	});
+
 	it('prefers the entry that shares the bank reference, even when another is nearer in date', () => {
 		const near = entry({ id: 'near', date: '2026-11-10', refNo: '111111111111' });
 		const sameRef = entry({ id: 'ref', date: '2026-11-12', refNo: '222222222222' });

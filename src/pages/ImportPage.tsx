@@ -167,6 +167,13 @@ export function ImportPage() {
 			);
 			return;
 		}
+		// Legacy binary Excel read as CSV text gives garbage columns; Check statement reads it.
+		if (file.name.toLowerCase().endsWith('.xls')) {
+			toast.error(
+				'Import reads CSV and .xlsx files. For an HDFC .xls account download, use Data → Check statement, or save the file as .xlsx or CSV.'
+			);
+			return;
+		}
 		try {
 			const isXlsx = file.name.toLowerCase().endsWith('.xlsx');
 			const parsedFile = isXlsx

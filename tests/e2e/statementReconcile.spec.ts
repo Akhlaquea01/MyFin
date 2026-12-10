@@ -171,13 +171,33 @@ test('says so plainly when the PDF is only a picture', async ({ page }) => {
 	// The page loads on demand; its file input must be the one that receives the file.
 	await expect(page.getByRole('heading', { name: 'Check a statement' })).toBeVisible();
 	await page.locator('input[type="file"]').setInputFiles(path);
-	await expect(page.getByText(/pages are pictures/)).toBeVisible();
+	await expect(page.getByText(/pages look like pictures/)).toBeVisible();
 
 	// OCR finds nothing to use on a page with no writing either, and it says so.
 	await page.getByRole('button', { name: 'Read with OCR' }).click();
 	await expect(
 		page.getByRole('alert').filter({ hasText: /found no text|not look like a supported statement/ })
 	).toBeVisible();
+});
+
+test('still offers OCR when a scan carries only a stamped line of text', async ({ page }) => {
+	await page.goto('/');
+	await page.getByLabel('Create PIN').fill('717174');
+	await page.getByLabel('Confirm PIN').fill('717174');
+	await page.getByRole('button', { name: 'Set PIN' }).click();
+	await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+
+	const doc = new jsPDF({ unit: 'pt' });
+	doc.rect(20, 40, 200, 100);
+	doc.text('Page 1 of 1', 20, 20);
+	const path = join(tmpDir, 'stamped-scan.pdf');
+	writeFileSync(path, Buffer.from(doc.output('arraybuffer')));
+
+	await openScreen(page, 'Data', 'Check statement');
+	await expect(page.getByRole('heading', { name: 'Check a statement' })).toBeVisible();
+	await page.locator('input[type="file"]').setInputFiles(path);
+	await expect(page.getByRole('alert').filter({ hasText: /does not look like/ })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Read with OCR' })).toBeVisible();
 });
 
 test('reads a scanned statement with OCR, offline after the first time', async ({

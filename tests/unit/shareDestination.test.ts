@@ -22,6 +22,18 @@ describe('resolveShareDestination', () => {
 		expect(resolveShareDestination({ sharedText: 'caption', file })?.to).toBe('/transactions/new');
 	});
 
+	it('sends a shared PDF or legacy .xls statement to Check statement, which reads them', () => {
+		const pdf = new File(['%PDF'], 'statement.pdf', { type: 'application/pdf' });
+		const xls = new File(['x'], 'Acct_Statement.xls', { type: 'application/vnd.ms-excel' });
+		expect(resolveShareDestination({ sharedText: null, file: null, statement: pdf })).toEqual({
+			to: '/reconcile',
+			state: { sharedFile: pdf }
+		});
+		expect(resolveShareDestination({ sharedText: null, file: null, statement: xls })?.to).toBe(
+			'/reconcile'
+		);
+	});
+
 	it('sends a shared bank statement to Import', () => {
 		const statement = new File(['date,amount'], 'statement.csv', { type: 'text/csv' });
 		expect(resolveShareDestination({ sharedText: null, file: null, statement })).toEqual({

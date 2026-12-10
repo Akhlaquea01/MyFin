@@ -92,23 +92,27 @@ function score(row: StatementRow, entry: LedgerEntry): number {
 export function reconcile(input: ReconcileInput): ReconcileResult {
 	const { rows, entries, periodStart, periodEnd } = input;
 
-	const pairs: { rowIndex: number; entryIndex: number; score: number }[] = [];
-	rows.forEach((row, rowIndex) => {
-		entries.forEach((entry, entryIndex) => {
-			if (entry.amount !== row.amount) return;
-			const sameRef = !!row.refNo && entry.refNo === row.refNo;
-			if (!sameRef && daysBetween(row.date, entry.date) > MATCH_WINDOW_DAYS) return;
-			pairs.push({ rowIndex, entryIndex, score: score(row, entry) });
-		});
-	});
-	pairs.sort((a, b) => a.score - b.score || a.rowIndex - b.rowIndex);
-
 	const entryOfRow = new Map<number, number>();
 	const rowOfEntry = new Map<number, number>();
-	for (const pair of pairs) {
-		if (entryOfRow.has(pair.rowIndex) || rowOfEntry.has(pair.entryIndex)) continue;
-		entryOfRow.set(pair.rowIndex, pair.entryIndex);
-		rowOfEntry.set(pair.entryIndex, pair.rowIndex);
+	// Only equal amounts can pair, so each amount is an independent assignment problem.
+	const rowsByAmount = groupIndexes(rows.map((r) => r.amount));
+	const entriesByAmount = groupIndexes(entries.map((e) => e.amount));
+	for (const [amount, rowIndexes] of rowsByAmount) {
+		const entryIndexes = entriesByAmount.get(amount);
+		if (!entryIndexes) continue;
+		const cost = rowIndexes.map((ri) =>
+			entryIndexes.map((ei) => {
+				const r = rows[ri];
+				const e = entries[ei];
+				const sameRef = !!r.refNo && e.refNo === r.refNo;
+				if (!sameRef && daysBetween(r.date, e.date) > MATCH_WINDOW_DAYS) return null;
+				return score(r, e);
+			})
+		);
+		for (const [i, j] of bestPairing(cost)) {
+			entryOfRow.set(rowIndexes[i], entryIndexes[j]);
+			rowOfEntry.set(entryIndexes[j], rowIndexes[i]);
+		}
 	}
 
 	const matched: MatchedRow[] = [...entryOfRow.entries()]
@@ -159,6 +163,85 @@ export function reconcile(input: ReconcileInput): ReconcileResult {
 	extra.sort((a, b) => b.entry.date.localeCompare(a.entry.date));
 
 	return { matched, missing, extra };
+}
+
+function groupIndexes(keys: number[]): Map<number, number[]> {
+	const groups = new Map<number, number[]>();
+	keys.forEach((k, i) => {
+		const list = groups.get(k);
+		if (list) list.push(i);
+		else groups.set(k, [i]);
+	});
+	return groups;
+}
+
+/** Outweighs any score, so the most pairs win first and only then the closest ones. */
+const PAIR_BONUS = 1e9;
+
+/**
+ * One-to-one pairing of rows to entries: as many pairs as possible, then the lowest total score.
+ * `cost[i][j]` is null where row i cannot pair with entry j. A greedy nearest-first pass can
+ * strand a row that only one entry reaches, which would show a real entry as a copy to delete.
+ * Hungarian algorithm on the square matrix padded with "unpaired" cells.
+ */
+export function bestPairing(cost: (number | null)[][]): [number, number][] {
+	const rowCount = cost.length;
+	const colCount = rowCount ? cost[0].length : 0;
+	const n = Math.max(rowCount, colCount);
+	if (n === 0) return [];
+	const at = (i: number, j: number) => {
+		const c = i < rowCount && j < colCount ? cost[i][j] : null;
+		return c === null ? 0 : c - PAIR_BONUS;
+	};
+	// 1-based potentials and assignment, per the standard O(n^3) formulation.
+	const u = new Array<number>(n + 1).fill(0);
+	const v = new Array<number>(n + 1).fill(0);
+	const rowOfCol = new Array<number>(n + 1).fill(0);
+	const way = new Array<number>(n + 1).fill(0);
+	for (let i = 1; i <= n; i++) {
+		rowOfCol[0] = i;
+		let j0 = 0;
+		const minv = new Array<number>(n + 1).fill(Infinity);
+		const used = new Array<boolean>(n + 1).fill(false);
+		do {
+			used[j0] = true;
+			const i0 = rowOfCol[j0];
+			let delta = Infinity;
+			let j1 = 0;
+			for (let j = 1; j <= n; j++) {
+				if (used[j]) continue;
+				const cur = at(i0 - 1, j - 1) - u[i0] - v[j];
+				if (cur < minv[j]) {
+					minv[j] = cur;
+					way[j] = j0;
+				}
+				if (minv[j] < delta) {
+					delta = minv[j];
+					j1 = j;
+				}
+			}
+			for (let j = 0; j <= n; j++) {
+				if (used[j]) {
+					u[rowOfCol[j]] += delta;
+					v[j] -= delta;
+				} else {
+					minv[j] -= delta;
+				}
+			}
+			j0 = j1;
+		} while (rowOfCol[j0] !== 0);
+		do {
+			const j1 = way[j0];
+			rowOfCol[j0] = rowOfCol[j1];
+			j0 = j1;
+		} while (j0);
+	}
+	const pairs: [number, number][] = [];
+	for (let j = 1; j <= n; j++) {
+		const i = rowOfCol[j] - 1;
+		if (i < rowCount && j - 1 < colCount && cost[i][j - 1] !== null) pairs.push([i, j - 1]);
+	}
+	return pairs.sort((a, b) => a[0] - b[0]);
 }
 
 /** A charge and its reversal both missing from the ledger cancel out: nothing needs recording. */

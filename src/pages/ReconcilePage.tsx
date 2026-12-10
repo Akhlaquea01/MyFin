@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { CheckCircle2, TriangleAlert, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '../components/ui/badge';
@@ -62,6 +62,9 @@ function accountForDigits(accounts: Account[], digits: string | null): Account |
 	return found.length === 1 ? found[0] : null;
 }
 
+/** A real statement's text layer runs to dozens of lines; this few means the pages are pictures. */
+const SCAN_TEXT_LINES = 10;
+
 function errorText(err: unknown, fallback: string): string {
 	return err instanceof Error ? err.message : fallback;
 }
@@ -71,7 +74,7 @@ export function ReconcilePage() {
 	const key = getEncryptionKey();
 	const confirm = useConfirm();
 
-	const [accounts, setAccounts] = useState<Account[]>([]);
+	const [accounts, setAccounts] = useState<Account[] | null>(null);
 	const [accountId, setAccountId] = useState('');
 	const [accountNote, setAccountNote] = useState('');
 	const [statement, setStatement] = useState<ParsedStatement | null>(null);
@@ -95,10 +98,28 @@ export function ReconcilePage() {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 
+	// A statement shared in from another app (Android) arrives as router state. It is read once
+	// the accounts are in, so the account can still be found by its digits.
+	const location = useLocation();
+	const sharedTaken = useRef(false);
+	useEffect(() => {
+		if (!accounts || sharedTaken.current) return;
+		sharedTaken.current = true;
+		const shared = (location.state as { sharedFile?: File } | null)?.sharedFile;
+		if (shared) {
+			toast.info(`Opened ${shared.name} from your share.`);
+			void readFile(shared);
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [accounts]);
+
 	// Leaving the page stops a running OCR rather than letting it finish in the background.
 	useEffect(() => () => ocrAbort.current?.abort(), []);
 
-	const accountName = useMemo(() => new Map(accounts.map((a) => [a.id, a.name])), [accounts]);
+	const accountName = useMemo(
+		() => new Map((accounts ?? []).map((a) => [a.id, a.name])),
+		[accounts]
+	);
 	const check = useMemo(() => (statement ? checkStatement(statement) : null), [statement]);
 
 	async function run(parsed: ParsedStatement, forAccountId: string) {
@@ -114,7 +135,7 @@ export function ReconcilePage() {
 
 	async function loadStatement(parsed: ParsedStatement) {
 		setStatement(parsed);
-		const detected = accountForDigits(accounts, parsed.lastDigits);
+		const detected = accountForDigits(accounts ?? [], parsed.lastDigits);
 		if (detected) {
 			setAccountId(detected.id);
 			setAccountNote(`Matched to ${detected.name} by its saved digits •• ${parsed.lastDigits}.`);
@@ -131,10 +152,13 @@ export function ReconcilePage() {
 	}
 
 	async function readPdf(data: ArrayBuffer, pdfPassword?: string) {
+		let lineCount = 0;
 		try {
-			await loadStatement(parseStatementLines(await readPdfLines(data, pdfPassword)));
+			const lines = await readPdfLines(data, pdfPassword);
+			lineCount = lines.length;
 			setLocked(null);
 			setPassword('');
+			await loadStatement(parseStatementLines(lines));
 		} catch (err) {
 			if (err instanceof PdfPasswordError) {
 				setLocked({ data, wrong: err.incorrect });
@@ -143,6 +167,9 @@ export function ReconcilePage() {
 				setScanned({ data, password: pdfPassword });
 			} else if (err instanceof StatementParseError) {
 				setError(err.message);
+				// A scan often carries a stamped header or page number as text, so a near-empty text
+				// layer still deserves the OCR offer.
+				if (lineCount <= SCAN_TEXT_LINES) setScanned({ data, password: pdfPassword });
 			} else {
 				setError(errorText(err, 'Could not read this PDF.'));
 			}
@@ -186,7 +213,10 @@ export function ReconcilePage() {
 	async function handleFile(event: React.ChangeEvent<HTMLInputElement>) {
 		const file = event.target.files?.[0];
 		if (fileInputRef.current) fileInputRef.current.value = '';
-		if (!file) return;
+		if (file) await readFile(file);
+	}
+
+	async function readFile(file: File) {
 		setError('');
 		setStatement(null);
 		setResult(null);
@@ -355,9 +385,9 @@ export function ReconcilePage() {
 					{scanned && (
 						<div className="flex flex-col gap-2 rounded-md border p-3 text-sm">
 							<p>
-								This PDF's pages are pictures (a scan or a printed copy), so there is no text to
-								read directly. MyFin can read them with text recognition (OCR) on this device. It
-								takes a few seconds per page.
+								This PDF's pages look like pictures (a scan or a printed copy), with little or no
+								text to read directly. MyFin can read them with text recognition (OCR) on this
+								device. It takes a few seconds per page.
 							</p>
 							{!isNativeApp() && (
 								<p className="text-muted-foreground">
@@ -446,7 +476,7 @@ export function ReconcilePage() {
 									<SelectValue placeholder="Choose account…" />
 								</SelectTrigger>
 								<SelectContent>
-									{accounts.map((a) => (
+									{(accounts ?? []).map((a) => (
 										<SelectItem key={a.id} value={a.id}>
 											{a.name}
 										</SelectItem>
