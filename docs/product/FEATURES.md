@@ -836,22 +836,25 @@ Auto-capture can miss a message or record one twice. At month end, **Data → Ch
 
 ### Overview
 
-The sidebar listed 22 entries for 33 screens. It now has 11: Dashboard and Alerts, the everyday money screens one by one, and every other group as a single entry that opens its first screen, with a strip of the group's screens along the top of the page (as Data and Settings already worked).
+The sidebar listed 22 entries for 33 screens. It now has 11: Dashboard and Alerts, the everyday money screens one by one, and every other group as a single entry that opens its first screen, with a strip of the group's screens along the top of the page (as Data and Settings already worked). Screens that sat below another one are now tabs inside it.
 
 ### Key Capabilities
 
 - **Money**: Transactions, Review, Accounts, and **Categories** (Categories and Auto-Categorize).
-- **Track**: **Plan** (Budgets, Budget vs. Actual, Savings Goals, Recurring, Forecast), **Wealth** (Net Worth, Investments, Liabilities, Payoff Planner, People), **Insights** (Analytics, Financial Health).
+- **Track**: **Plan** (Budgets, Savings Goals, Recurring, Forecast), **Wealth** (Net Worth, Investments, Liabilities, People), **Insights** (Analytics, Financial Health).
 - **Manage**: **Data** (Import, Quick Add, Bulk import, Check statement, Export, Backup) and **Settings** (Security, Notifications, Auto-capture in the Android app, About).
 - The **Automation** group is gone: Auto-Categorize sits with Categories, Notifications and Auto-capture under Settings. Quick Add left the sidebar; it stays on the phone's + button, the Transactions page and the Data strip.
+- **Tabs instead of sub-screens**: Budgets has a **Budget vs. Actual** tab (`/budgets?view=variance`), Recurring an **Upcoming** tab (`/recurring?view=upcoming`), Liabilities a **Payoff Planner** tab (`/liabilities?view=payoff-planner`). Switching tabs replaces the history entry, like the strip.
+- **Old addresses removed** (owner's call, 2026-12-10: no redirects): `/budgets/variance`, `/recurring/upcoming`, `/liabilities/payoff-planner` and `/subscriptions` now show Page not found. A recurring-bill notification opens the Upcoming tab. Alerts saved before this change still carry the old Upcoming address.
 - The Quick Tour's third step points at **Plan**.
 
 ### Domain Engine & Architecture
 
 - [`hubs.ts`](../../src/lib/hubs.ts): every hub but Money is `folded`; `SIDEBAR_SECTIONS` places the hubs under Money, Track and Manage. [`AppShell.tsx`](../../src/components/AppShell.tsx) builds the sidebar from it.
-- **Tests**: [`hubs.test.ts`](../../tests/unit/hubs.test.ts), [`sidebarNavigation.spec.ts`](../../tests/e2e/sidebarNavigation.spec.ts); end-to-end specs reach a screen through `clickNav`/`openScreen` in [`helpers.ts`](../../tests/e2e/helpers.ts).
-- **No data, schema or address change** in this step.
+- [`TabbedScreen.tsx`](../../src/components/TabbedScreen.tsx): one address with several views picked by `?view=`; an unknown view falls back to the first. The view pages keep their own components.
+- **Tests**: [`hubs.test.ts`](../../tests/unit/hubs.test.ts), [`tabbedScreen.test.tsx`](../../tests/component/tabbedScreen.test.tsx), [`sidebarNavigation.spec.ts`](../../tests/e2e/sidebarNavigation.spec.ts), [`navigationHistory.spec.ts`](../../tests/e2e/navigationHistory.spec.ts); end-to-end specs reach a screen through `clickNav`/`openScreen` in [`helpers.ts`](../../tests/e2e/helpers.ts).
+- **No data or schema change.**
 
 ### Next
 
-- Budget vs. Actual, Upcoming and Payoff Planner become tabs inside Budgets, Recurring and Liabilities, and Quick Add and Bulk import become one Paste messages screen. Their old addresses are removed rather than redirected (owner's call, 2026-12-10).
+- Quick Add and Bulk import become one Paste messages screen, and their old addresses are removed.

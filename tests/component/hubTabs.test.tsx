@@ -29,11 +29,11 @@ afterEach(() => vi.unstubAllGlobals());
 describe('HubTabs', () => {
 	it('lists the sibling screens on a phone and marks the open one', () => {
 		setMobile(true);
-		at('/budgets/variance');
+		at('/savings-goals');
 		const nav = screen.getByRole('navigation', { name: 'Plan screens' });
 		expect(nav).toBeInTheDocument();
 		expect(screen.getByRole('link', { name: 'Budgets' })).toHaveAttribute('href', '/budgets');
-		expect(screen.getByRole('link', { name: 'Budget vs. Actual' })).toHaveAttribute(
+		expect(screen.getByRole('link', { name: 'Savings Goals' })).toHaveAttribute(
 			'aria-current',
 			'page'
 		);

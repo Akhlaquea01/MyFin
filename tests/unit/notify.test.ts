@@ -158,9 +158,9 @@ describe('notify — tap routes and the backup reminder', () => {
 	});
 
 	it('attaches the route to an immediate notification only when one is given', async () => {
-		await showNotification('Rent due', 'Tomorrow', 'recurring:1', '/recurring/upcoming');
+		await showNotification('Rent due', 'Tomorrow', 'recurring:1', '/recurring?view=upcoming');
 		const { notifications } = plugin.schedule.mock.calls[0][0];
-		expect(notifications[0].extra).toEqual({ route: '/recurring/upcoming' });
+		expect(notifications[0].extra).toEqual({ route: '/recurring?view=upcoming' });
 		expect(notifications[0]).not.toHaveProperty('schedule');
 	});
 

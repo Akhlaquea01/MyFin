@@ -11,15 +11,12 @@ describe('hubForPath', () => {
 	});
 
 	it('does not mistake Budget vs. Actual for Budgets', () => {
-		expect(hubForPath('/budgets/variance', false)!.active.label).toBe('Budget vs. Actual');
-		expect(hubForPath('/liabilities/payoff-planner', false)!.active.label).toBe('Payoff Planner');
 		expect(hubForPath('/import/bulk-text', false)!.active.label).toBe('Bulk import');
 	});
 
 	it('puts a page below a screen under that screen', () => {
 		expect(hubForPath('/transactions/new', false)!.active.label).toBe('Transactions');
 		expect(hubForPath('/transactions/transfer', false)!.hub.id).toBe('money');
-		expect(hubForPath('/recurring/upcoming', false)!.active.label).toBe('Recurring');
 	});
 
 	it('does not match on a shared prefix that is not a path segment', () => {

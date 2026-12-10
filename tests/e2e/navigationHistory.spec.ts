@@ -21,36 +21,36 @@ async function addAccount(page: Page, name: string) {
 	await expect(dialog).not.toBeVisible();
 }
 
-test('a group entry and its strip mark only the open screen', async ({ page }) => {
+test('a view tab marks only the open view, and the old sub-screen addresses are gone', async ({
+	page
+}) => {
 	await onboard(page, '604815');
 
-	// Budget vs. Actual lives under /budgets, but must not also light up Budgets.
-	await page.goto('/budgets/variance');
+	await page.goto('/budgets?view=variance');
 	const sidebar = page.locator('aside');
-	const plan = page.getByRole('navigation', { name: 'Plan screens' });
+	const views = page.getByRole('navigation', { name: 'Budgets views' });
+	await expect(page.getByRole('heading', { name: 'Budget vs. Actual' })).toBeVisible();
 	await expect(sidebar.getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute(
 		'aria-current',
 		'page'
 	);
-	await expect(plan.getByRole('link', { name: 'Budget vs. Actual' })).toHaveAttribute(
+	await expect(views.getByRole('link', { name: 'Budget vs. Actual' })).toHaveAttribute(
 		'aria-current',
 		'page'
 	);
-	await expect(plan.getByRole('link', { name: 'Budgets', exact: true })).not.toHaveAttribute(
-		'aria-current',
-		'page'
-	);
+	await views.getByRole('link', { name: 'Budgets', exact: true }).click();
+	await expect(page).toHaveURL(/\/budgets$/);
+	await expect(page.getByRole('heading', { name: 'Budgets', exact: true })).toBeVisible();
 
-	await page.goto('/liabilities/payoff-planner');
-	const wealth = page.getByRole('navigation', { name: 'Wealth screens' });
-	await expect(wealth.getByRole('link', { name: 'Payoff Planner' })).toHaveAttribute(
-		'aria-current',
-		'page'
-	);
-	await expect(wealth.getByRole('link', { name: 'Liabilities', exact: true })).not.toHaveAttribute(
-		'aria-current',
-		'page'
-	);
+	for (const old of [
+		'/budgets/variance',
+		'/recurring/upcoming',
+		'/liabilities/payoff-planner',
+		'/subscriptions'
+	]) {
+		await page.goto(old);
+		await expect(page.getByRole('heading', { name: 'Page not found' }), old).toBeVisible();
+	}
 });
 
 test('a saved or cancelled new-transaction form is not left in the Back history', async ({

@@ -42,7 +42,7 @@ const item = (n: number) => ({
 	kind: 'recurring' as const,
 	title: `Upcoming: Bill ${n}`,
 	body: 'Due 2026-10-13',
-	route: '/recurring/upcoming'
+	route: '/recurring?view=upcoming'
 });
 
 describe('Alerts inbox', () => {
@@ -147,7 +147,7 @@ describe('Alerts inbox', () => {
 			expect(listed).toHaveLength(1);
 			expect(listed[0]).toMatchObject({
 				kind: 'recurring',
-				route: '/recurring/upcoming',
+				route: '/recurring?view=upcoming',
 				readAt: null
 			});
 		});
@@ -161,7 +161,7 @@ describe('Alerts inbox', () => {
 
 			expect(await NotificationInboxRepository.list(key)).toHaveLength(1);
 			expect(notify.shown).toHaveLength(1);
-			expect(notify.shown[0].route).toBe('/recurring/upcoming');
+			expect(notify.shown[0].route).toBe('/recurring?view=upcoming');
 		});
 	});
 

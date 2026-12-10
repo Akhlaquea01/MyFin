@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -168,7 +168,6 @@ export function RecurringPage() {
 	// The rule open in the dialog, or null when it is adding a new one.
 	const [editing, setEditing] = useState<RecurringRule | null>(null);
 	const confirm = useConfirm();
-	// The old Subscriptions page redirects here with ?filter=subscriptions.
 	const [searchParams, setSearchParams] = useSearchParams();
 	const requestedFilter = searchParams.get('filter');
 	const filter: RuleFilter =
@@ -348,11 +347,6 @@ export function RecurringPage() {
 			<div className="mb-6 flex flex-wrap items-center justify-between gap-3">
 				<h1 className="text-2xl font-semibold tracking-tight">Recurring Finances</h1>
 				<div className="flex gap-2">
-					<Button variant="outline" asChild>
-						<Link to="/recurring/upcoming">
-							<CalendarClock /> Upcoming
-						</Link>
-					</Button>
 					<Button onClick={() => openRuleDialog(null)}>
 						<Plus /> Add rule
 					</Button>
