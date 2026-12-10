@@ -1,5 +1,5 @@
 import { lazy, useEffect, useRef, useState, type ComponentType } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { Toaster } from './components/ui/sonner';
 import { TooltipProvider } from './components/ui/tooltip';
 import { SessionProvider, useSession } from './context/SessionContext';
@@ -13,6 +13,7 @@ import { isBiometricPromptSnoozed } from './lib/biometricPromptSnooze';
 import { useQuickTour } from './hooks/useQuickTour';
 import { syncCapturedTransactions, useCaptureSync } from './hooks/useCaptureSync';
 import { UserProfileRepository } from './data/dexie/userProfileRepository';
+import { NotificationInboxRepository } from './data/dexie/notificationInboxRepository';
 import { runNotificationCheck } from './domain/notifications/runNotificationCheck';
 import { ensureDailyNetWorthSnapshot } from './domain/wealth/wealthEngine';
 import { runBlindIndexMaintenance } from './data/dexie/blindIndexMaintenance';
@@ -32,6 +33,7 @@ import { AndroidBackHandler } from './components/AndroidBackHandler';
 import { NotificationTapHandler } from './components/NotificationTapHandler';
 import { CaptureHealthBanner } from './components/CaptureHealthBanner';
 import { AppShell } from './components/AppShell';
+import { TabbedScreen } from './components/TabbedScreen';
 import { ConfirmProvider } from './components/ConfirmProvider';
 import { DashboardPage } from './pages/DashboardPage';
 import { QuickTourProvider } from './components/quick-tour/QuickTourProvider';
@@ -141,6 +143,12 @@ async function afterUnlock(key: CryptoKey): Promise<void> {
 	// Bank messages the Android app captured while it was closed or locked. After the blind-index
 	// maintenance above: filing an entry looks its merchant up through that index. Never throws.
 	await syncCapturedTransactions(key);
+	// Saved alerts from before a screen moved keep opening it (Feature 031).
+	try {
+		await NotificationInboxRepository.migrateLegacyRoutes(key);
+	} catch (err) {
+		console.warn('[afterUnlock] alert route migration failed', err);
+	}
 	// research.md §3 (spec 004): "app opened" is treated as "just unlocked".
 	try {
 		await runNotificationCheck(key);
@@ -333,21 +341,54 @@ function Gate() {
 							<Route path="quick-add" element={<QuickAddPage />} />
 							<Route path="review" element={<ReviewPage />} />
 							<Route path="import/bulk-text" element={<BulkTextImportPage />} />
-							<Route path="budgets" element={<BudgetsPage />} />
-							<Route path="budgets/variance" element={<BudgetVarianceReportPage />} />
+							<Route
+								path="budgets"
+								element={
+									<TabbedScreen
+										label="Budgets"
+										tabs={[
+											{ view: null, label: 'Budgets', element: <BudgetsPage /> },
+											{
+												view: 'variance',
+												label: 'Budget vs. Actual',
+												element: <BudgetVarianceReportPage />
+											}
+										]}
+									/>
+								}
+							/>
 							<Route path="savings-goals" element={<SavingsGoalsPage />} />
 							<Route path="people" element={<PeoplePage />} />
-							<Route path="recurring" element={<RecurringPage />} />
-							<Route path="recurring/upcoming" element={<RecurringUpcomingPage />} />
-							{/* Subscriptions are part of Recurring now; the old address (bookmarks, notifications) lands there. */}
 							<Route
-								path="subscriptions"
-								element={<Navigate to="/recurring?filter=subscriptions" replace />}
+								path="recurring"
+								element={
+									<TabbedScreen
+										label="Recurring"
+										tabs={[
+											{ view: null, label: 'Rules', element: <RecurringPage /> },
+											{ view: 'upcoming', label: 'Upcoming', element: <RecurringUpcomingPage /> }
+										]}
+									/>
+								}
 							/>
 							<Route path="forecast" element={<CashFlowForecastPage />} />
 							<Route path="investments" element={<InvestmentsPage />} />
-							<Route path="liabilities" element={<LiabilitiesPage />} />
-							<Route path="liabilities/payoff-planner" element={<DebtPayoffPlannerPage />} />
+							<Route
+								path="liabilities"
+								element={
+									<TabbedScreen
+										label="Liabilities"
+										tabs={[
+											{ view: null, label: 'Liabilities', element: <LiabilitiesPage /> },
+											{
+												view: 'payoff-planner',
+												label: 'Payoff Planner',
+												element: <DebtPayoffPlannerPage />
+											}
+										]}
+									/>
+								}
+							/>
 							<Route path="net-worth" element={<NetWorthPage />} />
 							<Route path="financial-health" element={<FinancialHealthPage />} />
 							<Route path="analytics" element={<AnalyticsPage />} />

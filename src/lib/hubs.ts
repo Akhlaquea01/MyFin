@@ -45,7 +45,6 @@ export const HUBS: Hub[] = [
 		folded: true,
 		items: [
 			{ to: '/budgets', label: 'Budgets' },
-			{ to: '/budgets/variance', label: 'Budget vs. Actual' },
 			{ to: '/savings-goals', label: 'Savings Goals' },
 			{ to: '/recurring', label: 'Recurring' },
 			{ to: '/forecast', label: 'Forecast' }
@@ -59,7 +58,6 @@ export const HUBS: Hub[] = [
 			{ to: '/net-worth', label: 'Net Worth' },
 			{ to: '/investments', label: 'Investments' },
 			{ to: '/liabilities', label: 'Liabilities' },
-			{ to: '/liabilities/payoff-planner', label: 'Payoff Planner' },
 			{ to: '/people', label: 'People' }
 		]
 	},

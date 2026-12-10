@@ -32,7 +32,7 @@ const RECURRING_LOOKAHEAD_DAYS = 60;
  */
 /** Where tapping a notification of each kind should land in the app. */
 const ROUTE_BY_KIND: Record<NotificationCandidate['kind'], string> = {
-	recurring: '/recurring/upcoming',
+	recurring: '/recurring?view=upcoming',
 	budget: '/budgets',
 	personLoan: '/people'
 };

@@ -49,7 +49,11 @@ test('avalanche/snowball ordering, extra payment, and strategy comparison', asyn
 	await expect(dialog).not.toBeVisible();
 
 	// Open the planner (Scenario 5: both liabilities start out needing input).
-	await openScreen(page, 'Wealth', 'Payoff Planner');
+	await openScreen(page, 'Wealth', 'Liabilities');
+	await page
+		.getByRole('navigation', { name: 'Liabilities views' })
+		.getByRole('link', { name: 'Payoff Planner' })
+		.click();
 	await expect(page.getByRole('heading', { name: 'Debt Payoff Planner' })).toBeVisible();
 	await expect(page.getByText('Needs input')).toBeVisible();
 
@@ -124,7 +128,11 @@ test('flags a liability whose minimum payment cannot cover its accruing interest
 	await dialog.getByRole('button', { name: 'Add liability' }).click();
 	await expect(dialog).not.toBeVisible();
 
-	await openScreen(page, 'Wealth', 'Payoff Planner');
+	await openScreen(page, 'Wealth', 'Liabilities');
+	await page
+		.getByRole('navigation', { name: 'Liabilities views' })
+		.getByRole('link', { name: 'Payoff Planner' })
+		.click();
 
 	// Saving an incomplete row used to do nothing at all, with no message explaining why.
 	const stuckRow = page.locator('div.rounded-lg.border', { hasText: 'Stuck Card' });

@@ -101,9 +101,7 @@ test('tracking a found subscription makes it a recurring rule and removes it fro
 	await addExpense(page, { amount: '499', date: isoDaysAgo(60), notes: 'Streamflix Monthly' });
 	await addExpense(page, { amount: '499', date: isoDaysAgo(30), notes: 'Streamflix Monthly' });
 
-	// The old Subscriptions address lands on the Recurring page, filtered to subscriptions.
-	await page.goto('/subscriptions');
-	await expect(page).toHaveURL(/recurring\?filter=subscriptions/);
+	await page.goto('/recurring?filter=subscriptions');
 	await expect(page.getByRole('heading', { name: 'Recurring Finances' })).toBeVisible();
 
 	await page.getByRole('button', { name: 'Track STREAMFLIX MONTHLY' }).click();
