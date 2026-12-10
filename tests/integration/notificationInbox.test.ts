@@ -69,6 +69,29 @@ describe('Alerts inbox', () => {
 	});
 
 	describe('repository', () => {
+		it('rewrites alerts saved with an old address and leaves the rest alone', async () => {
+			await NotificationInboxRepository.addIfMissing(key, {
+				...item(1),
+				route: '/recurring/upcoming'
+			});
+			await NotificationInboxRepository.addIfMissing(key, { ...item(2), route: '/budgets' });
+			await NotificationInboxRepository.markRead(
+				key,
+				(await NotificationInboxRepository.list(key)).find((i) => i.dedupeKey === 'recurring:1')!.id
+			);
+
+			expect(await NotificationInboxRepository.migrateLegacyRoutes(key)).toBe(1);
+			const byKey = new Map(
+				(await NotificationInboxRepository.list(key)).map((i) => [i.dedupeKey, i])
+			);
+			expect(byKey.get('recurring:1')!.route).toBe('/recurring?view=upcoming');
+			// Read state survives the rewrite.
+			expect(byKey.get('recurring:1')!.readAt).not.toBeNull();
+			expect(byKey.get('recurring:2')!.route).toBe('/budgets');
+			// Idempotent: a second run finds nothing old.
+			expect(await NotificationInboxRepository.migrateLegacyRoutes(key)).toBe(0);
+		});
+
 		it('lists an occurrence once, newest first, and counts the unread without decrypting', async () => {
 			const first = await NotificationInboxRepository.addIfMissing(key, item(1));
 			const duplicate = await NotificationInboxRepository.addIfMissing(key, item(1));

@@ -845,7 +845,7 @@ The sidebar listed 22 entries for 33 screens. It now has 11: Dashboard and Alert
 - **Manage**: **Data** (Import, Quick Add, Bulk import, Check statement, Export, Backup) and **Settings** (Security, Notifications, Auto-capture in the Android app, About).
 - The **Automation** group is gone: Auto-Categorize sits with Categories, Notifications and Auto-capture under Settings. Quick Add left the sidebar; it stays on the phone's + button, the Transactions page and the Data strip.
 - **Tabs instead of sub-screens**: Budgets has a **Budget vs. Actual** tab (`/budgets?view=variance`), Recurring an **Upcoming** tab (`/recurring?view=upcoming`), Liabilities a **Payoff Planner** tab (`/liabilities?view=payoff-planner`). Switching tabs replaces the history entry, like the strip.
-- **Old addresses removed** (owner's call, 2026-12-10: no redirects): `/budgets/variance`, `/recurring/upcoming`, `/liabilities/payoff-planner` and `/subscriptions` now show Page not found. A recurring-bill notification opens the Upcoming tab. Alerts saved before this change still carry the old Upcoming address.
+- **Old addresses removed** (owner's call, 2026-12-10: no redirects): `/budgets/variance`, `/recurring/upcoming`, `/liabilities/payoff-planner` and `/subscriptions` now show Page not found. A recurring-bill notification opens the Upcoming tab, and alerts saved before this change are rewritten to it after unlock (`NotificationInboxRepository.migrateLegacyRoutes`, run on every unlock because routes are encrypted and a restored backup can bring old ones back).
 - The Quick Tour's third step points at **Plan**.
 
 ### Domain Engine & Architecture

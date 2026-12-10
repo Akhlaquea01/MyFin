@@ -13,6 +13,7 @@ import { isBiometricPromptSnoozed } from './lib/biometricPromptSnooze';
 import { useQuickTour } from './hooks/useQuickTour';
 import { syncCapturedTransactions, useCaptureSync } from './hooks/useCaptureSync';
 import { UserProfileRepository } from './data/dexie/userProfileRepository';
+import { NotificationInboxRepository } from './data/dexie/notificationInboxRepository';
 import { runNotificationCheck } from './domain/notifications/runNotificationCheck';
 import { ensureDailyNetWorthSnapshot } from './domain/wealth/wealthEngine';
 import { runBlindIndexMaintenance } from './data/dexie/blindIndexMaintenance';
@@ -142,6 +143,12 @@ async function afterUnlock(key: CryptoKey): Promise<void> {
 	// Bank messages the Android app captured while it was closed or locked. After the blind-index
 	// maintenance above: filing an entry looks its merchant up through that index. Never throws.
 	await syncCapturedTransactions(key);
+	// Saved alerts from before a screen moved keep opening it (Feature 031).
+	try {
+		await NotificationInboxRepository.migrateLegacyRoutes(key);
+	} catch (err) {
+		console.warn('[afterUnlock] alert route migration failed', err);
+	}
 	// research.md §3 (spec 004): "app opened" is treated as "just unlocked".
 	try {
 		await runNotificationCheck(key);

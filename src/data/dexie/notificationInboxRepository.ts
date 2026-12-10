@@ -2,6 +2,11 @@ import { db, type NotificationInboxRow } from './db';
 import { decryptRows, getDecrypted, putEncrypted } from './encryptedTable';
 import type { InboxNotification, InboxNotificationKind } from '../../domain/entities';
 
+/** Addresses saved alerts used before a screen became a tab (Feature 031), and their new home. */
+export const LEGACY_ALERT_ROUTES: Record<string, string> = {
+	'/recurring/upcoming': '/recurring?view=upcoming'
+};
+
 /** The list is a convenience, not a ledger: only the most recent entries are kept. */
 export const INBOX_LIMIT = 100;
 
@@ -78,6 +83,22 @@ export const NotificationInboxRepository = {
 	async markAllRead(key: CryptoKey): Promise<void> {
 		const unreadIds = await db.notificationInbox.where('isRead').equals(0).primaryKeys();
 		for (const id of unreadIds) await this.markRead(key, id as string);
+	},
+
+	/**
+	 * Points saved alerts at the current address of their screen. Runs after every unlock because
+	 * routes are encrypted (a schema upgrade cannot read them) and a restored backup can bring old
+	 * ones back; a no-op once nothing old is left. Returns how many were rewritten.
+	 */
+	async migrateLegacyRoutes(key: CryptoKey): Promise<number> {
+		let rewritten = 0;
+		for (const item of await this.list(key)) {
+			const next = LEGACY_ALERT_ROUTES[item.route];
+			if (!next) continue;
+			await put(key, { ...item, route: next });
+			rewritten++;
+		}
+		return rewritten;
 	},
 
 	async remove(id: string): Promise<void> {
