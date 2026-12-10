@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { acceptConfirm } from './helpers';
+import { acceptConfirm, clickNav } from './helpers';
 
 // Marking an expense as debt, savings, investment or a bill while recording it: the entry is tagged
 // AND the debt, goal or bill it was for is updated in the same step.
@@ -13,7 +13,7 @@ async function onboard(page: Page, pin: string) {
 }
 
 async function goTo(page: Page, linkName: string, headingName: string) {
-	await page.getByRole('link', { name: linkName }).click();
+	await clickNav(page, linkName);
 	await expect(page.getByRole('heading', { name: headingName })).toBeVisible();
 }
 

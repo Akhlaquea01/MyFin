@@ -23,7 +23,7 @@ test('generates a report matching entered figures for the current month and down
 	await accountDialog.getByRole('button', { name: 'Add account' }).click();
 	await expect(accountDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Categories' }).click();
+	await openScreen(page, 'Categories', 'Categories');
 	await page.getByRole('button', { name: 'Add category' }).click();
 	const categoryDialog = page.getByRole('dialog');
 	await categoryDialog.getByLabel('Name').fill('Groceries');

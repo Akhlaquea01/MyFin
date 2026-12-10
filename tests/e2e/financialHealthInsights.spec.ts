@@ -1,3 +1,4 @@
+import { openScreen } from './helpers';
 import { test, expect } from '@playwright/test';
 
 // Spec 007 (Financial Health Insights): headline figures, trend, and composite score must
@@ -21,7 +22,7 @@ test('financial health figures match manual computation and the score moves with
 	await accountDialog.getByRole('button', { name: 'Add account' }).click();
 	await expect(accountDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Categories' }).click();
+	await openScreen(page, 'Categories', 'Categories');
 	await page.getByRole('button', { name: 'Add category' }).click();
 	const categoryDialog = page.getByRole('dialog');
 	await categoryDialog.getByLabel('Name').fill('Groceries');
@@ -29,7 +30,7 @@ test('financial health figures match manual computation and the score moves with
 	await expect(categoryDialog).not.toBeVisible();
 
 	// A within-limit budget (planned 200, actual will be 100) so adherence is 100%.
-	await page.getByRole('link', { name: 'Budgets' }).click();
+	await openScreen(page, 'Plan', 'Budgets');
 	await page.getByRole('button', { name: 'Add budget' }).click();
 	const budgetDialog = page.getByRole('dialog');
 	await budgetDialog.getByLabel('Category').click();
@@ -59,7 +60,7 @@ test('financial health figures match manual computation and the score moves with
 	await page.getByRole('button', { name: 'Save transaction' }).click();
 	await expect(page.getByRole('heading', { name: 'Transactions' })).toBeVisible();
 
-	await page.getByRole('link', { name: 'Financial Health' }).click();
+	await openScreen(page, 'Insights', 'Financial Health');
 	await expect(page.getByRole('heading', { name: 'Financial Health' })).toBeVisible();
 	await expect(page.getByText('90.0%').first()).toBeVisible(); // savings rate
 	await expect(page.getByText('10.0%').first()).toBeVisible(); // expense-to-income ratio
@@ -79,7 +80,7 @@ test('financial health figures match manual computation and the score moves with
 	await page.getByRole('button', { name: 'Save transaction' }).click();
 	await expect(page.getByRole('heading', { name: 'Transactions' })).toBeVisible();
 
-	await page.getByRole('link', { name: 'Financial Health' }).click();
+	await openScreen(page, 'Insights', 'Financial Health');
 	await expect(page.getByRole('heading', { name: 'Financial Health' })).toBeVisible();
 	await expect(page.getByText('40.0%').first()).toBeVisible(); // savings rate: (1000-600)/1000
 	await expect(page.getByText('60.0%').first()).toBeVisible(); // expense-to-income ratio: 600/1000
@@ -95,7 +96,7 @@ test('shows a "not enough data" empty state with no transactions', async ({ page
 	await page.getByRole('button', { name: 'Set PIN' }).click();
 	await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
-	await page.getByRole('link', { name: 'Financial Health' }).click();
+	await openScreen(page, 'Insights', 'Financial Health');
 	await expect(page.getByRole('heading', { name: 'Financial Health' })).toBeVisible();
 	await expect(page.getByText('No data in this range yet.')).toBeVisible();
 });

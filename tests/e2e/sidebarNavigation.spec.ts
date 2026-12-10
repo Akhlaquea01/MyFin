@@ -1,11 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { openScreen } from './helpers';
 
-// The sidebar's last group folds nine links down to three entries: Data (Import, Export, Backup),
-// Automation (Auto-Categorize, Notifications) and Settings (Security, About). Each entry opens its
-// first screen, and a strip along the top of the page reaches the others.
+// The sidebar lists the everyday money screens one by one and every other group as one entry
+// (Categories, Plan, Wealth, Insights, Data, Settings). Each entry opens its first screen, and a
+// strip along the top of the page reaches the others.
 
-test('the Manage group lists three entries, each reaching its screens through a tab strip', async ({
+test('the sidebar has eleven entries, each group reaching its screens through a tab strip', async ({
 	page
 }) => {
 	await page.goto('/');
@@ -14,20 +14,29 @@ test('the Manage group lists three entries, each reaching its screens through a 
 	await page.getByRole('button', { name: 'Set PIN' }).click();
 	await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
-	// The sidebar names the groups, not the screens inside them.
-	for (const entry of ['Data', 'Automation', 'Settings', 'Categories']) {
-		await expect(page.getByRole('link', { name: entry, exact: true })).toBeVisible();
-	}
-	for (const screen of ['Import', 'Export', 'Backup', 'Notifications', 'Security', 'About']) {
-		await expect(page.getByRole('link', { name: screen, exact: true })).toHaveCount(0);
-	}
+	const sidebar = page.locator('aside');
+	await expect(sidebar.locator('nav p')).toHaveText(['Money', 'Track', 'Manage']);
+	await expect(sidebar.locator('nav a')).toHaveText([
+		'Dashboard',
+		'Alerts',
+		'Transactions',
+		'Review',
+		'Accounts',
+		'Categories',
+		'Plan',
+		'Wealth',
+		'Insights',
+		'Data',
+		'Settings'
+	]);
 
 	// Data opens Import; its strip lists the rest and marks the open one.
-	await page.getByRole('link', { name: 'Data', exact: true }).click();
+	await sidebar.getByRole('link', { name: 'Data', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Import Transactions' })).toBeVisible();
 	const dataStrip = page.getByRole('navigation', { name: 'Data screens' });
 	await expect(dataStrip.getByRole('link')).toHaveText([
 		'Import',
+		'Quick Add',
 		'Bulk import',
 		'Check statement',
 		'Export',
@@ -37,7 +46,7 @@ test('the Manage group lists three entries, each reaching its screens through a 
 		'aria-current',
 		'page'
 	);
-	await expect(page.getByRole('link', { name: 'Data', exact: true })).toHaveAttribute(
+	await expect(sidebar.getByRole('link', { name: 'Data', exact: true })).toHaveAttribute(
 		'aria-current',
 		'page'
 	);
@@ -45,32 +54,31 @@ test('the Manage group lists three entries, each reaching its screens through a 
 	await dataStrip.getByRole('link', { name: 'Backup' }).click();
 	await expect(page.getByRole('heading', { name: 'Backup & Restore' })).toBeVisible();
 	// Still inside Data: the entry stays highlighted while its other screens are open.
-	await expect(page.getByRole('link', { name: 'Data', exact: true })).toHaveAttribute(
+	await expect(sidebar.getByRole('link', { name: 'Data', exact: true })).toHaveAttribute(
 		'aria-current',
 		'page'
 	);
 
-	await openScreen(page, 'Automation', 'Notifications');
+	await openScreen(page, 'Settings', 'Notifications');
 	await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Data', exact: true })).not.toHaveAttribute(
+	await expect(sidebar.getByRole('link', { name: 'Data', exact: true })).not.toHaveAttribute(
 		'aria-current',
 		'page'
 	);
-	await expect(page.getByRole('link', { name: 'Automation', exact: true })).toHaveAttribute(
+	await expect(sidebar.getByRole('link', { name: 'Settings', exact: true })).toHaveAttribute(
 		'aria-current',
 		'page'
 	);
 
-	await openScreen(page, 'Settings', 'About');
-	await expect(page.getByRole('heading', { name: 'About' })).toBeVisible();
-	await page
-		.getByRole('navigation', { name: 'Settings screens' })
-		.getByRole('link', { name: 'Security' })
-		.click();
-	await expect(page).toHaveURL(/\/security$/);
+	await openScreen(page, 'Plan', 'Recurring');
+	await expect(page).toHaveURL(/\/recurring$/);
+	await openScreen(page, 'Wealth', 'People');
+	await expect(page).toHaveURL(/\/people$/);
+	await openScreen(page, 'Categories', 'Auto-Categorize');
+	await expect(page).toHaveURL(/\/categorization-rules$/);
 
-	// A screen outside the folded groups carries no strip on a desktop screen.
-	await page.getByRole('link', { name: 'Categories', exact: true }).click();
-	await expect(page).toHaveURL(/\/categories$/);
+	// The money screens the sidebar lists one by one carry no strip on a desktop screen.
+	await sidebar.getByRole('link', { name: 'Accounts', exact: true }).click();
+	await expect(page).toHaveURL(/\/accounts$/);
 	await expect(page.getByRole('navigation', { name: /screens$/ })).toHaveCount(0);
 });

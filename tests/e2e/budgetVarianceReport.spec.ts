@@ -1,3 +1,4 @@
+import { openScreen } from './helpers';
 import { test, expect } from '@playwright/test';
 
 // User Story 3 (P2, spec 019): a dedicated budgeted-vs-actual report, distinct from Analytics.
@@ -10,14 +11,14 @@ test('the variance report shows a budgeted category for the current month', asyn
 	await page.getByRole('button', { name: 'Set PIN' }).click();
 	await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
-	await page.getByRole('link', { name: 'Categories' }).click();
+	await openScreen(page, 'Categories', 'Categories');
 	await page.getByRole('button', { name: 'Add category' }).click();
 	const categoryDialog = page.getByRole('dialog');
 	await categoryDialog.getByLabel('Name').fill('Groceries');
 	await categoryDialog.getByRole('button', { name: 'Add category' }).click();
 	await expect(categoryDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Budgets', exact: true }).click();
+	await openScreen(page, 'Plan', 'Budgets');
 	await page.getByRole('button', { name: 'Add budget' }).click();
 	const budgetDialog = page.getByRole('dialog');
 	await budgetDialog.getByLabel('Category').click();
@@ -42,7 +43,7 @@ test('a category with no budget for the selected month shows no data message', a
 	await page.getByRole('button', { name: 'Set PIN' }).click();
 	await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
-	await page.getByRole('link', { name: 'Budgets', exact: true }).click();
+	await openScreen(page, 'Plan', 'Budgets');
 	await page.getByRole('link', { name: 'Budget vs. Actual' }).first().click();
 	await expect(page.getByText('No budgets or spend found for this period.')).toBeVisible();
 });

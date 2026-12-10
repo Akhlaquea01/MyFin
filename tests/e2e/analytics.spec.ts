@@ -1,3 +1,4 @@
+import { openScreen } from './helpers';
 import { test, expect } from '@playwright/test';
 
 // User Story 8 (P8): analytics figures must match manual aggregation of the ledger.
@@ -17,7 +18,7 @@ test('spending-by-category figure matches the underlying transaction', async ({ 
 	await accountDialog.getByRole('button', { name: 'Add account' }).click();
 	await expect(accountDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Categories' }).click();
+	await openScreen(page, 'Categories', 'Categories');
 	await page.getByRole('button', { name: 'Add category' }).click();
 	const categoryDialog = page.getByRole('dialog');
 	await categoryDialog.getByLabel('Name').fill('Groceries');
@@ -36,7 +37,7 @@ test('spending-by-category figure matches the underlying transaction', async ({ 
 	await page.getByRole('button', { name: 'Save transaction' }).click();
 	await expect(page.getByRole('heading', { name: 'Transactions' })).toBeVisible();
 
-	await page.getByRole('link', { name: 'Analytics' }).click();
+	await openScreen(page, 'Insights', 'Analytics');
 	await expect(page.getByRole('heading', { name: 'Analytics' })).toBeVisible();
 	await expect(page.getByText('Spending by category')).toBeVisible();
 	await expect(page.getByText('Income vs. expense')).toBeVisible();
@@ -60,14 +61,14 @@ test('budget performance shows the chosen month, defaulting to the current one',
 	await page.getByRole('button', { name: 'Set PIN' }).click();
 	await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
-	await page.getByRole('link', { name: 'Categories' }).click();
+	await openScreen(page, 'Categories', 'Categories');
 	await page.getByRole('button', { name: 'Add category' }).click();
 	const categoryDialog = page.getByRole('dialog');
 	await categoryDialog.getByLabel('Name').fill('Groceries');
 	await categoryDialog.getByRole('button', { name: 'Add category' }).click();
 	await expect(categoryDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Budgets' }).click();
+	await openScreen(page, 'Plan', 'Budgets');
 	await page.getByRole('button', { name: 'Add budget' }).click();
 	const budgetDialog = page.getByRole('dialog');
 	await budgetDialog.getByLabel('Category').click();
@@ -95,7 +96,7 @@ test('budget performance shows the chosen month, defaulting to the current one',
 	await page.getByRole('button', { name: 'Save transaction' }).click();
 	await expect(page.getByRole('heading', { name: 'Transactions' })).toBeVisible();
 
-	await page.getByRole('link', { name: 'Analytics' }).click();
+	await openScreen(page, 'Insights', 'Analytics');
 	const card = page.locator('[data-slot="card"]').filter({ hasText: 'Budget performance' });
 	await expect(card.getByRole('combobox', { name: 'Month' })).toHaveText(currentMonth);
 	await expect(card.getByRole('combobox', { name: 'Year' })).toHaveText(String(now.getFullYear()));

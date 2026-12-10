@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { clickNav } from './helpers';
 
 // Quick Add: rupee-sign amounts are read, and pasting the same message twice is noticed.
 
@@ -11,7 +12,7 @@ async function onboard(page: Page, pin: string) {
 }
 
 async function goTo(page: Page, linkName: string, headingName: string) {
-	await page.getByRole('link', { name: linkName }).click();
+	await clickNav(page, linkName);
 	await expect(page.getByRole('heading', { name: headingName })).toBeVisible();
 }
 

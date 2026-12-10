@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { acceptConfirm } from './helpers';
+import { acceptConfirm, clickNav } from './helpers';
 
 // Loans and cards tracked as liabilities: edit their details, and pay them from an account so the
 // money and the amount owed move together.
@@ -13,7 +13,7 @@ async function onboard(page: Page, pin: string) {
 }
 
 async function goTo(page: Page, linkName: string, headingName: string) {
-	await page.getByRole('link', { name: linkName }).click();
+	await clickNav(page, linkName);
 	await expect(page.getByRole('heading', { name: headingName })).toBeVisible();
 }
 

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { acceptConfirm, openScreen } from './helpers';
+import { acceptConfirm, openScreen, clickNav } from './helpers';
 
 // Keyword ("description contains") auto-categorization rules.
 
@@ -12,7 +12,7 @@ async function onboard(page: Page, pin: string) {
 }
 
 async function goTo(page: Page, linkName: string, headingName: string) {
-	await page.getByRole('link', { name: linkName }).click();
+	await clickNav(page, linkName);
 	await expect(page.getByRole('heading', { name: headingName })).toBeVisible();
 }
 
@@ -58,7 +58,7 @@ test('a keyword rule previews its matches, files existing entries, and files new
 	await addExpense(page, 'Swiggy Instamart order', '310');
 	await addExpense(page, 'Zomato dinner', '400');
 
-	await openScreen(page, 'Automation', 'Auto-Categorize');
+	await openScreen(page, 'Categories', 'Auto-Categorize');
 	await expect(page.getByRole('heading', { name: 'Auto-Categorize' })).toBeVisible();
 	await page.getByRole('button', { name: 'Add rule' }).click();
 	const ruleDialog = page.getByRole('dialog');
@@ -117,7 +117,7 @@ test('the same keyword cannot be added twice, however it is written', async ({ p
 	await categoryDialog.getByRole('button', { name: 'Add category' }).click();
 	await expect(categoryDialog).not.toBeVisible();
 
-	await openScreen(page, 'Automation', 'Auto-Categorize');
+	await openScreen(page, 'Categories', 'Auto-Categorize');
 	await expect(page.getByRole('heading', { name: 'Auto-Categorize' })).toBeVisible();
 	for (const keyword of ['Swiggy', ' SWIGGY!']) {
 		await page.getByRole('button', { name: 'Add rule' }).click();

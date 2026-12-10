@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { acceptConfirm, dismissConfirm } from './helpers';
+import { acceptConfirm, dismissConfirm, clickNav } from './helpers';
 
 // The Transactions list: filter by amount (also inside a saved view), and act on several entries
 // at once.
@@ -13,7 +13,7 @@ async function onboard(page: Page, pin: string) {
 }
 
 async function goTo(page: Page, linkName: string, headingName: string) {
-	await page.getByRole('link', { name: linkName }).click();
+	await clickNav(page, linkName);
 	await expect(page.getByRole('heading', { name: headingName })).toBeVisible();
 }
 

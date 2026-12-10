@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { lockAndReload } from './helpers';
+import { lockAndReload, openScreen } from './helpers';
 
 // The Alerts list: a due reminder is kept in the app even when the system will not show it, carries
 // an unread badge, opens the matching screen, and can be cleared.
@@ -39,14 +39,14 @@ test('a due bill is listed under Alerts with a badge, opens its screen, and can 
 	await accountDialog.getByRole('button', { name: 'Add account' }).click();
 	await expect(accountDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Categories' }).click();
+	await openScreen(page, 'Categories', 'Categories');
 	await page.getByRole('button', { name: 'Add category' }).click();
 	const categoryDialog = page.getByRole('dialog');
 	await categoryDialog.getByLabel('Name').fill('Rent');
 	await categoryDialog.getByRole('button', { name: 'Add category' }).click();
 	await expect(categoryDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Recurring', exact: true }).click();
+	await openScreen(page, 'Plan', 'Recurring');
 	await page.getByRole('button', { name: 'Add rule' }).click();
 	const ruleDialog = page.getByRole('dialog');
 	await ruleDialog.getByLabel('Account').click();

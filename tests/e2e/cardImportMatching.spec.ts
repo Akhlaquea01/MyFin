@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openScreen } from './helpers';
+import { openScreen, clickNav } from './helpers';
 
 // spec 017, User Story 5 (P5): tag credit cards with a last-4 identifier, auto-match imported/
 // pasted transactions to the right card, disambiguate on multiple matches, fall back to the
@@ -19,7 +19,7 @@ async function onboard(page: Page, pin: string) {
 async function goTo(page: Page, linkName: string, headingName: string) {
 	// exact:true — the Bulk Text Import result panel's "Go to review queue" link otherwise
 	// substring-matches a bare 'Review' nav-link lookup.
-	await page.getByRole('link', { name: linkName, exact: true }).click();
+	await clickNav(page, linkName, true);
 	await expect(page.getByRole('heading', { name: headingName })).toBeVisible();
 }
 

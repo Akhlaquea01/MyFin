@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { acceptConfirm, openScreen } from './helpers';
+import { acceptConfirm, openScreen, clickNav } from './helpers';
 
 // Credit card bill payments as ONE action, settling loans in one click, editing transactions,
 // and the Auto-Categorize clarity fixes.
@@ -13,7 +13,7 @@ async function onboard(page: Page, pin: string) {
 }
 
 async function goTo(page: Page, linkName: string, headingName: string) {
-	await page.getByRole('link', { name: linkName }).click();
+	await clickNav(page, linkName);
 	await expect(page.getByRole('heading', { name: headingName })).toBeVisible();
 }
 
@@ -278,7 +278,7 @@ test('a merchant with a rule is not offered back as a suggestion, and a rule can
 		await expect(page.getByRole('heading', { name: 'Transactions' })).toBeVisible();
 	}
 
-	await openScreen(page, 'Automation', 'Auto-Categorize');
+	await openScreen(page, 'Categories', 'Auto-Categorize');
 	await expect(page.getByRole('heading', { name: 'Auto-Categorize' })).toBeVisible();
 	await page.getByRole('button', { name: 'Add rule' }).click();
 	const ruleDialog = page.getByRole('dialog');

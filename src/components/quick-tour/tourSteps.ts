@@ -19,8 +19,9 @@ export const QUICK_TOUR_STEPS: TourStep[] = [
 	},
 	{
 		selector: '[data-tour="budgets-nav"]',
-		title: 'Budgets',
-		description: 'Set monthly limits for your spending categories and monitor your progress.'
+		title: 'Plan',
+		description:
+			'Set monthly budgets for your spending categories, plus savings goals, recurring bills and a forecast.'
 	},
 	{
 		selector: '[data-tour="categories-nav"]',

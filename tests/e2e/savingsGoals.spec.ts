@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { autoAcceptConfirms } from './helpers';
+import { autoAcceptConfirms, openScreen } from './helpers';
 import { todayLocalISO } from '../../src/domain/shared/dateMath';
 
 // Feature 003 (Savings Goals), User Stories 1-3, plus Scenario 6 (delete/restore).
@@ -51,7 +51,7 @@ test('create a goal, log contributions, and reach it (Scenario 1)', async ({ pag
 	await page.getByRole('button', { name: 'Set PIN' }).click();
 	await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
-	await page.getByRole('link', { name: 'Savings Goals' }).click();
+	await openScreen(page, 'Plan', 'Savings Goals');
 	await expect(page.getByRole('heading', { name: 'Savings Goals' })).toBeVisible();
 
 	await createGoal(page, 'Emergency Fund', '10000');
@@ -74,7 +74,7 @@ test('projected completion date and behind-schedule flag (Scenario 2)', async ({
 	await page.getByRole('button', { name: 'Set PIN' }).click();
 	await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
-	await page.getByRole('link', { name: 'Savings Goals' }).click();
+	await openScreen(page, 'Plan', 'Savings Goals');
 	await createGoal(page, 'Vacation', '12000', monthsFromNow(3));
 
 	await logContribution(page, 'Vacation', '1000', monthsAgo(2));
@@ -100,7 +100,7 @@ test('goals overview shows mixed statuses and a correct total (Scenario 3), and 
 	await page.getByRole('button', { name: 'Set PIN' }).click();
 	await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
-	await page.getByRole('link', { name: 'Savings Goals' }).click();
+	await openScreen(page, 'Plan', 'Savings Goals');
 
 	// Emergency Fund -> achieved (₹11,000 saved).
 	await createGoal(page, 'Emergency Fund', '10000');
@@ -139,7 +139,7 @@ test('logging a contribution says it only tracks progress, and points to Transfe
 	await page.getByLabel('Confirm PIN').fill('202087');
 	await page.getByRole('button', { name: 'Set PIN' }).click();
 	await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-	await page.getByRole('link', { name: 'Savings Goals' }).click();
+	await openScreen(page, 'Plan', 'Savings Goals');
 	await createGoal(page, 'Emergency Fund', '10000');
 
 	const card = page.locator('[data-slot="card"]').filter({ hasText: 'Emergency Fund' });

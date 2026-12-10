@@ -1,3 +1,4 @@
+import { openScreen } from './helpers';
 import { test, expect } from '@playwright/test';
 
 // User Story 7 (P7): net worth equals assets (cash + investments) minus liabilities.
@@ -29,7 +30,7 @@ test('adding a holding and a liability updates net worth correctly', async ({ pa
 
 	// spec 016 replaced the free-text Type + Cost basis fields with a fixed Type dropdown plus
 	// Units/Avg. price per unit (costBasis is derived: 1 unit @ ₹500 = ₹500 cost basis).
-	await page.getByRole('link', { name: 'Investments' }).click();
+	await openScreen(page, 'Wealth', 'Investments');
 	await page.getByRole('button', { name: 'Add holding' }).click();
 	const holdingDialog = page.getByRole('dialog');
 	await holdingDialog.getByLabel('Name').fill('Index Fund');
@@ -39,7 +40,7 @@ test('adding a holding and a liability updates net worth correctly', async ({ pa
 	await holdingDialog.getByRole('button', { name: 'Add holding' }).click();
 	await expect(holdingDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Liabilities' }).click();
+	await openScreen(page, 'Wealth', 'Liabilities');
 	await page.getByRole('button', { name: 'Add liability' }).click();
 	const liabilityDialog = page.getByRole('dialog');
 	await liabilityDialog.getByLabel('Name').fill('Car Loan');
@@ -47,7 +48,7 @@ test('adding a holding and a liability updates net worth correctly', async ({ pa
 	await liabilityDialog.getByRole('button', { name: 'Add liability' }).click();
 	await expect(liabilityDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Net Worth' }).click();
+	await openScreen(page, 'Wealth', 'Net Worth');
 	await expect(page.getByRole('heading', { name: 'Net Worth' })).toBeVisible();
 	// 1000 (cash) + 500 (investment) - 300 (liability) = 1200
 	const netWorthCard = page.locator('[data-slot="card"]').filter({ hasText: 'Total Net Worth' });

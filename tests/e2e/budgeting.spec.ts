@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { acceptConfirm, dismissConfirm } from './helpers';
+import { acceptConfirm, dismissConfirm, openScreen } from './helpers';
 
 // User Story 5 (P5): set a budget, record matching spend, verify actual-vs-planned.
 
@@ -18,14 +18,14 @@ test('setting a budget and recording spend updates actual-vs-planned', async ({ 
 	await accountDialog.getByRole('button', { name: 'Add account' }).click();
 	await expect(accountDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Categories' }).click();
+	await openScreen(page, 'Categories', 'Categories');
 	await page.getByRole('button', { name: 'Add category' }).click();
 	const categoryDialog = page.getByRole('dialog');
 	await categoryDialog.getByLabel('Name').fill('Groceries');
 	await categoryDialog.getByRole('button', { name: 'Add category' }).click();
 	await expect(categoryDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Budgets' }).click();
+	await openScreen(page, 'Plan', 'Budgets');
 	await expect(page.getByRole('heading', { name: 'Budgets' })).toBeVisible();
 	await page.getByRole('button', { name: 'Add budget' }).click();
 	const budgetDialog = page.getByRole('dialog');
@@ -51,7 +51,7 @@ test('setting a budget and recording spend updates actual-vs-planned', async ({ 
 	await page.getByRole('button', { name: 'Save transaction' }).click();
 	await expect(page.getByRole('heading', { name: 'Transactions' })).toBeVisible();
 
-	await page.getByRole('link', { name: 'Budgets' }).click();
+	await openScreen(page, 'Plan', 'Budgets');
 	await expect(page.getByRole('heading', { name: 'Budgets' })).toBeVisible();
 	await expect(page.getByText('40.00').first()).toBeVisible();
 });
@@ -67,14 +67,14 @@ test('editing and deleting a budget behaves correctly, including the past-month 
 	await page.getByRole('button', { name: 'Set PIN' }).click();
 	await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
-	await page.getByRole('link', { name: 'Categories' }).click();
+	await openScreen(page, 'Categories', 'Categories');
 	await page.getByRole('button', { name: 'Add category' }).click();
 	const categoryDialog = page.getByRole('dialog');
 	await categoryDialog.getByLabel('Name').fill('Dining');
 	await categoryDialog.getByRole('button', { name: 'Add category' }).click();
 	await expect(categoryDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Budgets' }).click();
+	await openScreen(page, 'Plan', 'Budgets');
 	await expect(page.getByRole('heading', { name: 'Budgets' })).toBeVisible();
 	await page.getByRole('button', { name: 'Add budget' }).click();
 	let dialog = page.getByRole('dialog');
@@ -149,14 +149,14 @@ test('envelope rollover in full mode carries an overspend deficit into the next 
 	await accountDialog.getByRole('button', { name: 'Add account' }).click();
 	await expect(accountDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Categories' }).click();
+	await openScreen(page, 'Categories', 'Categories');
 	await page.getByRole('button', { name: 'Add category' }).click();
 	const categoryDialog = page.getByRole('dialog');
 	await categoryDialog.getByLabel('Name').fill('Envelope Test');
 	await categoryDialog.getByRole('button', { name: 'Add category' }).click();
 	await expect(categoryDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Budgets', exact: true }).click();
+	await openScreen(page, 'Plan', 'Budgets');
 	await page.getByRole('button', { name: 'Add budget' }).click();
 	const budgetDialog = page.getByRole('dialog');
 	await budgetDialog.getByLabel('Category').click();
@@ -183,7 +183,7 @@ test('envelope rollover in full mode carries an overspend deficit into the next 
 	await page.getByRole('button', { name: 'Save transaction' }).click();
 	await expect(page).toHaveURL(/\/transactions$/);
 
-	await page.getByRole('link', { name: 'Budgets', exact: true }).click();
+	await openScreen(page, 'Plan', 'Budgets');
 	await expect(page.getByText('of ₹100.00')).toBeVisible(); // this month: 150 actual, still 100 planned
 
 	// Next month's BudgetItem is created for the first time now, reading this month's

@@ -1,3 +1,4 @@
+import { openScreen } from './helpers';
 import { test, expect, type Page } from '@playwright/test';
 
 // Net worth history used to be as long as the number of times the user remembered to click "Record
@@ -23,21 +24,21 @@ test('opening Net Worth records today’s point, and "Record snapshot" refreshes
 	await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
 	// A brand-new, empty ledger gets no meaningless zero as its first point.
-	await page.getByRole('link', { name: 'Net Worth', exact: true }).click();
+	await openScreen(page, 'Wealth', 'Net Worth');
 	await expect(page.getByRole('heading', { name: 'Net Worth' })).toBeVisible();
 	await expect(page.getByText('No snapshots recorded yet.')).toBeVisible();
 
 	await addAccount(page, 'Checking', '1000');
 
 	// Nobody clicked anything: just looking records the day's point.
-	await page.getByRole('link', { name: 'Net Worth', exact: true }).click();
+	await openScreen(page, 'Wealth', 'Net Worth');
 	const history = page.locator('[data-slot="card"]').filter({ hasText: 'History' });
 	await expect(history.getByRole('listitem')).toHaveCount(1);
 	await expect(history.getByRole('listitem')).toContainText('1,000.00');
 
 	// More money arrives; looking again does not rewrite the point that was already taken…
 	await addAccount(page, 'Savings', '500');
-	await page.getByRole('link', { name: 'Net Worth', exact: true }).click();
+	await openScreen(page, 'Wealth', 'Net Worth');
 	await expect(history.getByRole('listitem')).toHaveCount(1);
 	await expect(history.getByRole('listitem')).toContainText('1,000.00');
 

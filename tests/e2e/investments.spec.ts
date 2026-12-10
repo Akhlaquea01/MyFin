@@ -1,3 +1,4 @@
+import { openScreen } from './helpers';
 import { test, expect } from '@playwright/test';
 
 // spec 017, User Story 4 (P4): portfolio-level aggregate totals, by-type breakdown, and an
@@ -15,7 +16,7 @@ test('investment portfolio aggregate totals, by-type breakdown, and estimated ba
 
 	// exact:true — the Dashboard's own Net Worth tile subtext ("Cash, credit cards,
 	// investments & loans — tap for the breakdown") otherwise substring-matches this lookup too.
-	await page.getByRole('link', { name: 'Investments', exact: true }).click();
+	await openScreen(page, 'Wealth', 'Investments');
 	await expect(page.getByRole('heading', { name: 'Investments' })).toBeVisible();
 
 	async function addHolding(name: string, type: string, units: string, avgPrice: string) {

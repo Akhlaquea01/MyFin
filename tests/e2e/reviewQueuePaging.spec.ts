@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { acceptConfirm, openScreen } from './helpers';
+import { acceptConfirm, openScreen, clickNav } from './helpers';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,7 +20,7 @@ async function onboard(page: Page, pin: string) {
 }
 
 async function goTo(page: Page, linkName: string, headingName: string) {
-	await page.getByRole('link', { name: linkName, exact: true }).click();
+	await clickNav(page, linkName, true);
 	await expect(page.getByRole('heading', { name: headingName })).toBeVisible();
 }
 
@@ -43,7 +43,7 @@ async function seedLongQueue(page: Page, pin: string) {
 	await categoryDialog.getByRole('button', { name: 'Add category' }).click();
 	await expect(categoryDialog).not.toBeVisible();
 
-	await openScreen(page, 'Automation', 'Auto-Categorize');
+	await openScreen(page, 'Categories', 'Auto-Categorize');
 	await expect(page.getByRole('heading', { name: 'Auto-Categorize' })).toBeVisible();
 	await page.getByRole('button', { name: 'Add rule' }).click();
 	const ruleDialog = page.getByRole('dialog');
