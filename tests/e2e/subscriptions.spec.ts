@@ -1,3 +1,4 @@
+import { openScreen } from './helpers';
 import { test, expect } from '@playwright/test';
 
 // User Story 1 (P1, spec 019): a repeating-amount/interval merchant is detected from existing
@@ -46,7 +47,7 @@ test('a repeating merchant charge is detected as a subscription with no manual s
 	await addExpense(page, { amount: '499', date: isoDaysAgo(60), notes: 'Streamflix Monthly' });
 	await addExpense(page, { amount: '499', date: isoDaysAgo(30), notes: 'Streamflix Monthly' });
 
-	await page.getByRole('link', { name: 'Recurring' }).click();
+	await openScreen(page, 'Plan', 'Recurring');
 	await expect(page.getByRole('heading', { name: 'Recurring Finances' })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Found in your history' })).toBeVisible();
 	await expect(page.getByText('STREAMFLIX MONTHLY')).toBeVisible();
@@ -76,7 +77,7 @@ test('a single, non-repeating charge is not flagged as a subscription', async ({
 
 	await addExpense(page, { amount: '2500', date: isoDaysAgo(5), notes: 'One-off Purchase' });
 
-	await page.getByRole('link', { name: 'Recurring' }).click();
+	await openScreen(page, 'Plan', 'Recurring');
 	await expect(page.getByText('No repeating charges detected yet')).toBeVisible();
 });
 

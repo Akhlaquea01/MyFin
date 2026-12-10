@@ -52,7 +52,7 @@ describe('HubTabs', () => {
 
 	it('draws nothing from md up on a hub the sidebar already lists screen by screen', () => {
 		setMobile(false);
-		const { container } = at('/budgets');
+		const { container } = at('/accounts');
 		expect(container).toBeEmptyDOMElement();
 	});
 

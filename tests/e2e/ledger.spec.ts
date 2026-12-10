@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { autoAcceptConfirms } from './helpers';
+import { autoAcceptConfirms, clickNav } from './helpers';
 
 // User Story 2 (P2): the core ledger end-to-end — accounts, transactions, transfer,
 // and permanent deletion.
@@ -17,7 +17,7 @@ async function onboard(page: Page, pin: string) {
 }
 
 async function goTo(page: Page, linkName: string, headingName: string) {
-	await page.getByRole('link', { name: linkName }).click();
+	await clickNav(page, linkName);
 	await expect(page.getByRole('heading', { name: headingName })).toBeVisible();
 }
 

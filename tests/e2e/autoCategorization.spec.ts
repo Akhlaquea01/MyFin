@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { openScreen } from './helpers';
+import { openScreen, clickNav } from './helpers';
 
 // Feature 006 (Auto-Categorization Rules & Learning), Stories 1-3.
 
@@ -12,7 +12,7 @@ async function onboard(page: Page, pin: string) {
 }
 
 async function goTo(page: Page, linkName: string, headingName: string) {
-	await page.getByRole('link', { name: linkName }).click();
+	await clickNav(page, linkName);
 	await expect(page.getByRole('heading', { name: headingName })).toBeVisible();
 }
 
@@ -70,7 +70,7 @@ test('an explicit rule pre-fills every new proposal, visibly different from a su
 	await confirmInReview(page, 'Coffee Shop', 'Dining');
 
 	// Story 1: create an explicit rule for this merchant.
-	await openScreen(page, 'Automation', 'Auto-Categorize');
+	await openScreen(page, 'Categories', 'Auto-Categorize');
 	await expect(page.getByRole('heading', { name: 'Auto-Categorize' })).toBeVisible();
 	await page.getByRole('button', { name: 'Add rule' }).click();
 	let dialog = page.getByRole('dialog');
@@ -94,7 +94,7 @@ test('an explicit rule pre-fills every new proposal, visibly different from a su
 	await expect(preFilledCard).not.toBeVisible();
 
 	// Editing the rule only changes future proposals — not the already-confirmed ones above.
-	await openScreen(page, 'Automation', 'Auto-Categorize');
+	await openScreen(page, 'Categories', 'Auto-Categorize');
 	await expect(page.getByRole('heading', { name: 'Auto-Categorize' })).toBeVisible();
 	await page.getByRole('button', { name: 'Edit rule' }).click();
 	dialog = page.getByRole('dialog');
@@ -132,7 +132,7 @@ test('a learned suggestion appears after a consistent streak, and can be promote
 	await suggestedCard.getByRole('button', { name: 'Confirm transaction' }).click();
 
 	// Story 3: promote the suggestion into a permanent rule.
-	await openScreen(page, 'Automation', 'Auto-Categorize');
+	await openScreen(page, 'Categories', 'Auto-Categorize');
 	await expect(page.getByRole('heading', { name: 'Auto-Categorize' })).toBeVisible();
 	await expect(page.getByText('Uber → Transport')).toBeVisible();
 	await page.getByRole('button', { name: 'Promote' }).click();
@@ -151,7 +151,7 @@ test('a learned suggestion appears after a consistent streak, and can be promote
 		await quickAdd(page, 'Checking', 'Metro', amount);
 		await confirmInReview(page, 'Metro', 'Transport');
 	}
-	await openScreen(page, 'Automation', 'Auto-Categorize');
+	await openScreen(page, 'Categories', 'Auto-Categorize');
 	await expect(page.getByRole('heading', { name: 'Auto-Categorize' })).toBeVisible();
 	const metroSuggestion = page
 		.locator('[data-slot="card"]')

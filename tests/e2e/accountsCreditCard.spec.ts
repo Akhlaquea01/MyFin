@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { clickNav } from './helpers';
 
 // spec 017, User Story 1 (P1): credit limit vs. amount used, utilization, over-limit flag.
 // Mirrors quickstart.md Scenario 1.
@@ -12,7 +13,7 @@ async function onboard(page: Page, pin: string) {
 }
 
 async function goTo(page: Page, linkName: string, headingName: string) {
-	await page.getByRole('link', { name: linkName }).click();
+	await clickNav(page, linkName);
 	await expect(page.getByRole('heading', { name: headingName })).toBeVisible();
 }
 

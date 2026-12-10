@@ -1,3 +1,4 @@
+import { openScreen } from './helpers';
 import { test, expect } from '@playwright/test';
 
 // A yearly rule is a calendar date - a month and a day of that month - not a count of days into the
@@ -18,14 +19,14 @@ test('a yearly rule is set, shown and edited as a month and a day', async ({ pag
 	await accountDialog.getByRole('button', { name: 'Add account' }).click();
 	await expect(accountDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Categories' }).click();
+	await openScreen(page, 'Categories', 'Categories');
 	await page.getByRole('button', { name: 'Add category' }).click();
 	const categoryDialog = page.getByRole('dialog');
 	await categoryDialog.getByLabel('Name').fill('Insurance');
 	await categoryDialog.getByRole('button', { name: 'Add category' }).click();
 	await expect(categoryDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Recurring' }).click();
+	await openScreen(page, 'Plan', 'Recurring');
 	await expect(page.getByRole('heading', { name: 'Recurring Finances' })).toBeVisible();
 	await page.getByRole('button', { name: 'Add rule' }).click();
 	const ruleDialog = page.getByRole('dialog');

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { acceptConfirm, dismissConfirm } from './helpers';
+import { acceptConfirm, dismissConfirm, openScreen } from './helpers';
 
 // User Story 6 (P6): a recurring rule produces an expected event ahead of time, and a
 // matching transaction links to it (missed-flagging is covered at the unit level since it
@@ -20,14 +20,14 @@ test('a recurring rule produces an upcoming expected event', async ({ page }) =>
 	await accountDialog.getByRole('button', { name: 'Add account' }).click();
 	await expect(accountDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Categories' }).click();
+	await openScreen(page, 'Categories', 'Categories');
 	await page.getByRole('button', { name: 'Add category' }).click();
 	const categoryDialog = page.getByRole('dialog');
 	await categoryDialog.getByLabel('Name').fill('Rent');
 	await categoryDialog.getByRole('button', { name: 'Add category' }).click();
 	await expect(categoryDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Recurring' }).click();
+	await openScreen(page, 'Plan', 'Recurring');
 	await expect(page.getByRole('heading', { name: 'Recurring Finances' })).toBeVisible();
 	await page.getByRole('button', { name: 'Add rule' }).click();
 	const ruleDialog = page.getByRole('dialog');
@@ -66,14 +66,14 @@ test('a rule can be edited, and deleted after a confirmation', async ({ page }) 
 	await accountDialog.getByRole('button', { name: 'Add account' }).click();
 	await expect(accountDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Categories' }).click();
+	await openScreen(page, 'Categories', 'Categories');
 	await page.getByRole('button', { name: 'Add category' }).click();
 	const categoryDialog = page.getByRole('dialog');
 	await categoryDialog.getByLabel('Name').fill('Rent');
 	await categoryDialog.getByRole('button', { name: 'Add category' }).click();
 	await expect(categoryDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Recurring' }).click();
+	await openScreen(page, 'Plan', 'Recurring');
 	await expect(page.getByRole('heading', { name: 'Recurring Finances' })).toBeVisible();
 	await page.getByRole('button', { name: 'Add rule' }).click();
 	const ruleDialog = page.getByRole('dialog');

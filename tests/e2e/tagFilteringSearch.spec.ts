@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { clickNav } from './helpers';
 
 // Spec 012: tag-based filtering & search for transactions. Covers quickstart.md Scenarios
 // 1 (filter by a single tag), 3 (multiple tags, OR), 5 (pick-list discovery/narrowing),
@@ -13,7 +14,7 @@ async function onboard(page: Page, pin: string) {
 }
 
 async function goTo(page: Page, linkName: string, headingName: string) {
-	await page.getByRole('link', { name: linkName }).click();
+	await clickNav(page, linkName);
 	await expect(page.getByRole('heading', { name: headingName })).toBeVisible();
 }
 

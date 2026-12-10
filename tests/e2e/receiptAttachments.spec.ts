@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { acceptConfirm, autoAcceptConfirms } from './helpers';
+import { acceptConfirm, autoAcceptConfirms, clickNav } from './helpers';
 
 // Feature 005 (Receipt & Photo Attachments). Covers quickstart.md Scenarios 1, 2, 4, 5, 6.
 // Scenario 3 (compression bound) is folded into the Scenario 1 test since it needs the same
@@ -14,7 +14,7 @@ async function onboard(page: Page, pin: string) {
 }
 
 async function goTo(page: Page, linkName: string, headingName: string) {
-	await page.getByRole('link', { name: linkName }).click();
+	await clickNav(page, linkName);
 	await expect(page.getByRole('heading', { name: headingName })).toBeVisible();
 }
 

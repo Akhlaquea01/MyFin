@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { clickNav } from './helpers';
 
 // User Story 3 (P3): dashboard figures must reconcile exactly with the underlying ledger.
 
@@ -11,7 +12,7 @@ async function onboard(page: Page, pin: string) {
 }
 
 async function goTo(page: Page, linkName: string, headingName: string) {
-	await page.getByRole('link', { name: linkName }).click();
+	await clickNav(page, linkName);
 	await expect(page.getByRole('heading', { name: headingName })).toBeVisible();
 }
 

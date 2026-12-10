@@ -1,3 +1,4 @@
+import { openScreen } from './helpers';
 import { test, expect, type Page } from '@playwright/test';
 
 // Feature 002 (Debt Payoff Planner), User Stories 1-3.
@@ -29,7 +30,7 @@ test('avalanche/snowball ordering, extra payment, and strategy comparison', asyn
 	await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
 	// Two liabilities via the existing Liabilities page.
-	await page.getByRole('link', { name: 'Liabilities' }).click();
+	await openScreen(page, 'Wealth', 'Liabilities');
 
 	await page.getByRole('button', { name: 'Add liability' }).click();
 	let dialog = page.getByRole('dialog');
@@ -48,7 +49,7 @@ test('avalanche/snowball ordering, extra payment, and strategy comparison', asyn
 	await expect(dialog).not.toBeVisible();
 
 	// Open the planner (Scenario 5: both liabilities start out needing input).
-	await page.getByRole('link', { name: 'Payoff Planner' }).click();
+	await openScreen(page, 'Wealth', 'Payoff Planner');
 	await expect(page.getByRole('heading', { name: 'Debt Payoff Planner' })).toBeVisible();
 	await expect(page.getByText('Needs input')).toBeVisible();
 
@@ -115,7 +116,7 @@ test('flags a liability whose minimum payment cannot cover its accruing interest
 	await page.getByRole('button', { name: 'Set PIN' }).click();
 	await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
-	await page.getByRole('link', { name: 'Liabilities' }).click();
+	await openScreen(page, 'Wealth', 'Liabilities');
 	await page.getByRole('button', { name: 'Add liability' }).click();
 	const dialog = page.getByRole('dialog');
 	await dialog.getByLabel('Name').fill('Stuck Card');
@@ -123,7 +124,7 @@ test('flags a liability whose minimum payment cannot cover its accruing interest
 	await dialog.getByRole('button', { name: 'Add liability' }).click();
 	await expect(dialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Payoff Planner' }).click();
+	await openScreen(page, 'Wealth', 'Payoff Planner');
 
 	// Saving an incomplete row used to do nothing at all, with no message explaining why.
 	const stuckRow = page.locator('div.rounded-lg.border', { hasText: 'Stuck Card' });

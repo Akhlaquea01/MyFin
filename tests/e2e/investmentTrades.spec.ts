@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { acceptConfirm } from './helpers';
+import { acceptConfirm, openScreen } from './helpers';
 
 // Buying and selling units moves a holding's recorded value with them.
 
@@ -9,7 +9,7 @@ async function onboard(page: Page, pin: string) {
 	await page.getByLabel('Confirm PIN').fill(pin);
 	await page.getByRole('button', { name: 'Set PIN' }).click();
 	await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-	await page.getByRole('link', { name: 'Investments', exact: true }).click();
+	await openScreen(page, 'Wealth', 'Investments');
 	await expect(page.getByRole('heading', { name: 'Investments' })).toBeVisible();
 }
 
@@ -85,7 +85,7 @@ test('a purchase and a sale can move money through an account, and the latest tr
 }) => {
 	await onboard(page, '338216');
 	await addAccount(page, 'Checking', '5000');
-	await page.getByRole('link', { name: 'Investments', exact: true }).click();
+	await openScreen(page, 'Wealth', 'Investments');
 	await addHolding(page, 'BEL', '10', '100');
 	const card = cardFor(page, 'BEL');
 	const checking = () => page.locator('[data-slot="card"]').filter({ hasText: 'Checking' });
@@ -112,7 +112,7 @@ test('a purchase and a sale can move money through an account, and the latest tr
 	await expect(row).toBeVisible();
 
 	// --- The holding lists the trade, and its latest can be undone: units and money both return ---
-	await page.getByRole('link', { name: 'Investments', exact: true }).click();
+	await openScreen(page, 'Wealth', 'Investments');
 	await page.getByRole('button', { name: 'Edit BEL' }).click();
 	const edit = page.getByRole('dialog');
 	await expect(edit.getByText('Purchases and sales')).toBeVisible();
@@ -126,7 +126,7 @@ test('a purchase and a sale can move money through an account, and the latest tr
 	await expect(checking()).toContainText('5,000.00');
 
 	// --- Sell 4 @ 150 into Checking: the price is needed once an account is chosen ---
-	await page.getByRole('link', { name: 'Investments', exact: true }).click();
+	await openScreen(page, 'Wealth', 'Investments');
 	await cardFor(page, 'BEL').getByRole('button', { name: 'Sell units' }).click();
 	const sell = page.getByRole('dialog');
 	await sell.getByLabel('Units sold').fill('4');
@@ -145,7 +145,7 @@ test('a purchase and a sale can move money through an account, and the latest tr
 test('a trade with no account changes only the holding', async ({ page }) => {
 	await onboard(page, '121213');
 	await addAccount(page, 'Checking', '5000');
-	await page.getByRole('link', { name: 'Investments', exact: true }).click();
+	await openScreen(page, 'Wealth', 'Investments');
 	await addHolding(page, 'BEL', '10', '100');
 
 	await cardFor(page, 'BEL').getByRole('button', { name: 'Buy more units' }).click();

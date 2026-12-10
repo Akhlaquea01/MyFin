@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { HUBS, hubEntryPath, hubForPath } from '../../src/lib/hubs';
+import { HUBS, SIDEBAR_SECTIONS, hubEntryPath, hubForPath } from '../../src/lib/hubs';
 import { HUB_ICONS, SCREEN_ICONS } from '../../src/components/navIcons';
 
 describe('hubForPath', () => {
@@ -34,39 +34,59 @@ describe('hubForPath', () => {
 	});
 
 	it('lists the Android-only screen only in the app', () => {
-		const rules = '/categorization-rules';
-		expect(hubForPath(rules, false)!.items.map((i) => i.to)).not.toContain('/auto-capture');
-		expect(hubForPath(rules, true)!.items.map((i) => i.to)).toContain('/auto-capture');
+		const security = '/security';
+		expect(hubForPath(security, false)!.items.map((i) => i.to)).not.toContain('/auto-capture');
+		expect(hubForPath(security, true)!.items.map((i) => i.to)).toContain('/auto-capture');
 	});
 
 	it('groups Import, Export and Backup under Data', () => {
-		for (const path of ['/import', '/import/bulk-text', '/reconcile', '/export', '/backup']) {
+		for (const path of [
+			'/import',
+			'/quick-add',
+			'/import/bulk-text',
+			'/reconcile',
+			'/export',
+			'/backup'
+		]) {
 			expect(hubForPath(path, false)!.hub.id, path).toBe('data');
 		}
 	});
 
-	it('groups Auto-capture, Auto-Categorize and Notifications under Automation', () => {
-		for (const path of ['/auto-capture', '/categorization-rules', '/notification-settings']) {
-			expect(hubForPath(path, true)!.hub.id, path).toBe('automation');
+	it('puts Notifications and Auto-capture under Settings', () => {
+		for (const path of ['/security', '/notification-settings', '/auto-capture', '/about']) {
+			expect(hubForPath(path, true)!.hub.id, path).toBe('settings');
 		}
 	});
 
-	it('keeps Categories with the money screens it organises', () => {
-		expect(hubForPath('/categories', false)!.hub.id).toBe('money');
+	it('keeps the category rules with Categories', () => {
+		expect(hubForPath('/categories', false)!.hub.id).toBe('categories');
+		expect(hubForPath('/categorization-rules', false)!.hub.id).toBe('categories');
 	});
 
-	it('folds only the hubs the sidebar shows as one entry', () => {
-		expect(HUBS.filter((h) => h.folded).map((h) => h.id)).toEqual([
-			'data',
-			'automation',
-			'settings'
+	it('lists only the everyday money screens one by one in the sidebar', () => {
+		expect(HUBS.filter((h) => !h.folded).map((h) => h.id)).toEqual(['money']);
+		expect(HUBS.find((h) => h.id === 'money')!.items.map((i) => i.to)).toEqual([
+			'/transactions',
+			'/review',
+			'/accounts'
 		]);
 	});
 
+	it('places every hub in exactly one sidebar section', () => {
+		const placed = SIDEBAR_SECTIONS.flatMap((s) => s.hubIds);
+		expect([...placed].sort()).toEqual(HUBS.map((h) => h.id).sort());
+		expect(new Set(placed).size).toBe(placed.length);
+	});
+
 	it('opens a folded hub on its first screen that exists on this platform', () => {
-		const automation = HUBS.find((h) => h.id === 'automation')!;
-		expect(hubEntryPath(automation, false)).toBe('/categorization-rules');
-		expect(hubEntryPath(automation, true)).toBe('/auto-capture');
+		const settings = HUBS.find((h) => h.id === 'settings')!;
+		expect(hubEntryPath(settings, false)).toBe('/security');
+		expect(
+			hubEntryPath(
+				HUBS.find((h) => h.id === 'plan')!,
+				false
+			)
+		).toBe('/budgets');
 		expect(
 			hubEntryPath(
 				HUBS.find((h) => h.id === 'data')!,

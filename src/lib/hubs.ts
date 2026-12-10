@@ -25,16 +25,24 @@ export const HUBS: Hub[] = [
 		id: 'money',
 		label: 'Money',
 		items: [
-			{ to: '/accounts', label: 'Accounts' },
 			{ to: '/transactions', label: 'Transactions' },
+			{ to: '/review', label: 'Review' },
+			{ to: '/accounts', label: 'Accounts' }
+		]
+	},
+	{
+		id: 'categories',
+		label: 'Categories',
+		folded: true,
+		items: [
 			{ to: '/categories', label: 'Categories' },
-			{ to: '/quick-add', label: 'Quick Add' },
-			{ to: '/review', label: 'Review' }
+			{ to: '/categorization-rules', label: 'Auto-Categorize' }
 		]
 	},
 	{
 		id: 'plan',
 		label: 'Plan',
+		folded: true,
 		items: [
 			{ to: '/budgets', label: 'Budgets' },
 			{ to: '/budgets/variance', label: 'Budget vs. Actual' },
@@ -46,6 +54,7 @@ export const HUBS: Hub[] = [
 	{
 		id: 'wealth',
 		label: 'Wealth',
+		folded: true,
 		items: [
 			{ to: '/net-worth', label: 'Net Worth' },
 			{ to: '/investments', label: 'Investments' },
@@ -57,6 +66,7 @@ export const HUBS: Hub[] = [
 	{
 		id: 'insights',
 		label: 'Insights',
+		folded: true,
 		items: [
 			{ to: '/analytics', label: 'Analytics' },
 			{ to: '/financial-health', label: 'Financial Health' }
@@ -68,20 +78,11 @@ export const HUBS: Hub[] = [
 		folded: true,
 		items: [
 			{ to: '/import', label: 'Import' },
+			{ to: '/quick-add', label: 'Quick Add' },
 			{ to: '/import/bulk-text', label: 'Bulk import' },
 			{ to: '/reconcile', label: 'Check statement' },
 			{ to: '/export', label: 'Export' },
 			{ to: '/backup', label: 'Backup' }
-		]
-	},
-	{
-		id: 'automation',
-		label: 'Automation',
-		folded: true,
-		items: [
-			{ to: '/auto-capture', label: 'Auto-capture', nativeOnly: true },
-			{ to: '/categorization-rules', label: 'Auto-Categorize' },
-			{ to: '/notification-settings', label: 'Notifications' }
 		]
 	},
 	{
@@ -90,9 +91,18 @@ export const HUBS: Hub[] = [
 		folded: true,
 		items: [
 			{ to: '/security', label: 'Security' },
+			{ to: '/notification-settings', label: 'Notifications' },
+			{ to: '/auto-capture', label: 'Auto-capture', nativeOnly: true },
 			{ to: '/about', label: 'About' }
 		]
 	}
+];
+
+/** Sidebar sections below Dashboard and Alerts, by hub id. */
+export const SIDEBAR_SECTIONS: { label: string; hubIds: string[] }[] = [
+	{ label: 'Money', hubIds: ['money', 'categories'] },
+	{ label: 'Track', hubIds: ['plan', 'wealth', 'insights'] },
+	{ label: 'Manage', hubIds: ['data', 'settings'] }
 ];
 
 /** The screen a folded hub's sidebar entry opens: its first one that exists on this platform. */

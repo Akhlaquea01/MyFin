@@ -68,14 +68,14 @@ test('recurring reminder fires once per occurrence, then stays silent on the nex
 	await accountDialog.getByRole('button', { name: 'Add account' }).click();
 	await expect(accountDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Categories' }).click();
+	await openScreen(page, 'Categories', 'Categories');
 	await page.getByRole('button', { name: 'Add category' }).click();
 	const categoryDialog = page.getByRole('dialog');
 	await categoryDialog.getByLabel('Name').fill('Rent');
 	await categoryDialog.getByRole('button', { name: 'Add category' }).click();
 	await expect(categoryDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Recurring', exact: true }).click();
+	await openScreen(page, 'Plan', 'Recurring');
 	await page.getByRole('button', { name: 'Add rule' }).click();
 	const ruleDialog = page.getByRole('dialog');
 	await ruleDialog.getByLabel('Account').click();
@@ -125,14 +125,14 @@ test('denied permission dispatches nothing but the event stays visible in-app (F
 	await accountDialog.getByRole('button', { name: 'Add account' }).click();
 	await expect(accountDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Categories' }).click();
+	await openScreen(page, 'Categories', 'Categories');
 	await page.getByRole('button', { name: 'Add category' }).click();
 	const categoryDialog = page.getByRole('dialog');
 	await categoryDialog.getByLabel('Name').fill('Rent');
 	await categoryDialog.getByRole('button', { name: 'Add category' }).click();
 	await expect(categoryDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Recurring', exact: true }).click();
+	await openScreen(page, 'Plan', 'Recurring');
 	await page.getByRole('button', { name: 'Add rule' }).click();
 	const ruleDialog = page.getByRole('dialog');
 	await ruleDialog.getByLabel('Account').click();
@@ -152,7 +152,7 @@ test('denied permission dispatches nothing but the event stays visible in-app (F
 
 	expect(await getDispatchedNotifications(page)).toHaveLength(0);
 
-	await page.getByRole('link', { name: 'Recurring', exact: true }).click();
+	await openScreen(page, 'Plan', 'Recurring');
 	await page.getByRole('link', { name: 'Upcoming' }).click();
 	const rentRow = page.locator('div.rounded-lg.border', { hasText: 'Rent' }).first();
 	await expect(rentRow).toBeVisible();
@@ -175,14 +175,14 @@ test('budget threshold alert fires once per period', async ({ page }) => {
 	await accountDialog.getByRole('button', { name: 'Add account' }).click();
 	await expect(accountDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Categories' }).click();
+	await openScreen(page, 'Categories', 'Categories');
 	await page.getByRole('button', { name: 'Add category' }).click();
 	const categoryDialog = page.getByRole('dialog');
 	await categoryDialog.getByLabel('Name').fill('Dining');
 	await categoryDialog.getByRole('button', { name: 'Add category' }).click();
 	await expect(categoryDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Budgets' }).click();
+	await openScreen(page, 'Plan', 'Budgets');
 	await page.getByRole('button', { name: 'Add budget' }).click();
 	const budgetDialog = page.getByRole('dialog');
 	await budgetDialog.getByLabel('Category').click();
@@ -239,7 +239,7 @@ test('disabling notifications suppresses all dispatch even with qualifying data 
 	await page.getByRole('button', { name: 'Set PIN' }).click();
 	await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
-	await openScreen(page, 'Automation', 'Notifications');
+	await openScreen(page, 'Settings', 'Notifications');
 	await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
 	await page.getByLabel('Enable notifications').click();
 
@@ -251,14 +251,14 @@ test('disabling notifications suppresses all dispatch even with qualifying data 
 	await accountDialog.getByRole('button', { name: 'Add account' }).click();
 	await expect(accountDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Categories' }).click();
+	await openScreen(page, 'Categories', 'Categories');
 	await page.getByRole('button', { name: 'Add category' }).click();
 	const categoryDialog = page.getByRole('dialog');
 	await categoryDialog.getByLabel('Name').fill('Rent');
 	await categoryDialog.getByRole('button', { name: 'Add category' }).click();
 	await expect(categoryDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Recurring', exact: true }).click();
+	await openScreen(page, 'Plan', 'Recurring');
 	await page.getByRole('button', { name: 'Add rule' }).click();
 	const ruleDialog = page.getByRole('dialog');
 	await ruleDialog.getByLabel('Account').click();
@@ -289,7 +289,7 @@ test('a widened reminder lead time picks up a previously out-of-window event', a
 	await page.getByRole('button', { name: 'Set PIN' }).click();
 	await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
-	await openScreen(page, 'Automation', 'Notifications');
+	await openScreen(page, 'Settings', 'Notifications');
 	await page.getByLabel('Recurring reminder lead time (days)').fill('3');
 	await page.getByLabel('Recurring reminder lead time (days)').blur();
 	await expect(page.getByText('Reminder lead time updated')).toBeVisible();
@@ -302,7 +302,7 @@ test('a widened reminder lead time picks up a previously out-of-window event', a
 	await accountDialog.getByRole('button', { name: 'Add account' }).click();
 	await expect(accountDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Categories' }).click();
+	await openScreen(page, 'Categories', 'Categories');
 	await page.getByRole('button', { name: 'Add category' }).click();
 	const categoryDialog = page.getByRole('dialog');
 	await categoryDialog.getByLabel('Name').fill('Rent');
@@ -311,7 +311,7 @@ test('a widened reminder lead time picks up a previously out-of-window event', a
 
 	// Due in 2 days: outside the old 1-day default, inside the new 3-day lead time.
 	const twoDaysFromNow = (new Date().getDay() + 2) % 7;
-	await page.getByRole('link', { name: 'Recurring', exact: true }).click();
+	await openScreen(page, 'Plan', 'Recurring');
 	await page.getByRole('button', { name: 'Add rule' }).click();
 	const ruleDialog = page.getByRole('dialog');
 	await ruleDialog.getByLabel('Account').click();

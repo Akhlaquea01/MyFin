@@ -35,6 +35,7 @@ This document provides a comprehensive reference of the features built into the 
 27. [Feature 028: Light & Dark Theme](#feature-028-light--dark-theme)
 28. [Feature 029: Chart Fixes, Backup Retention & a Better Transactions List](#feature-029-chart-fixes-backup-retention--a-better-transactions-list)
 29. [Feature 030: Check a Statement — Missing, Doubled & Misfiled Entries](#feature-030-check-a-statement--missing-doubled--misfiled-entries)
+30. [Feature 031: A Simpler App — Eleven Menu Entries](#feature-031-a-simpler-app--eleven-menu-entries)
 
 ---
 
@@ -828,3 +829,29 @@ Auto-capture can miss a message or record one twice. At month end, **Data → Ch
 - Other banks and cards: each layout needs its own reader in `statementParsers.ts`.
 - The undated tax line SBI prints under a fee takes the date of the row above it, which can differ from the day the fee was billed.
 - Sharing a PDF into the app from Android still opens Import, which reads CSV and Excel only.
+
+---
+
+## Feature 031: A Simpler App — Eleven Menu Entries
+
+### Overview
+
+The sidebar listed 22 entries for 33 screens. It now has 11: Dashboard and Alerts, the everyday money screens one by one, and every other group as a single entry that opens its first screen, with a strip of the group's screens along the top of the page (as Data and Settings already worked).
+
+### Key Capabilities
+
+- **Money**: Transactions, Review, Accounts, and **Categories** (Categories and Auto-Categorize).
+- **Track**: **Plan** (Budgets, Budget vs. Actual, Savings Goals, Recurring, Forecast), **Wealth** (Net Worth, Investments, Liabilities, Payoff Planner, People), **Insights** (Analytics, Financial Health).
+- **Manage**: **Data** (Import, Quick Add, Bulk import, Check statement, Export, Backup) and **Settings** (Security, Notifications, Auto-capture in the Android app, About).
+- The **Automation** group is gone: Auto-Categorize sits with Categories, Notifications and Auto-capture under Settings. Quick Add left the sidebar; it stays on the phone's + button, the Transactions page and the Data strip.
+- The Quick Tour's third step points at **Plan**.
+
+### Domain Engine & Architecture
+
+- [`hubs.ts`](../../src/lib/hubs.ts): every hub but Money is `folded`; `SIDEBAR_SECTIONS` places the hubs under Money, Track and Manage. [`AppShell.tsx`](../../src/components/AppShell.tsx) builds the sidebar from it.
+- **Tests**: [`hubs.test.ts`](../../tests/unit/hubs.test.ts), [`sidebarNavigation.spec.ts`](../../tests/e2e/sidebarNavigation.spec.ts); end-to-end specs reach a screen through `clickNav`/`openScreen` in [`helpers.ts`](../../tests/e2e/helpers.ts).
+- **No data, schema or address change** in this step.
+
+### Next
+
+- Budget vs. Actual, Upcoming and Payoff Planner become tabs inside Budgets, Recurring and Liabilities, and Quick Add and Bulk import become one Paste messages screen. Their old addresses are removed rather than redirected (owner's call, 2026-12-10).

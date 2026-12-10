@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { lockAndReload, autoAcceptConfirms, acceptConfirm } from './helpers';
+import { lockAndReload, autoAcceptConfirms, acceptConfirm, openScreen } from './helpers';
 import { todayLocalISO } from '../../src/domain/shared/dateMath';
 
 // Feature 010 (Personal Lending & Borrowing), User Stories 1-5.
@@ -70,7 +70,7 @@ async function recordLoan(
 		dueDate?: string;
 	}
 ) {
-	await page.getByRole('link', { name: 'People' }).click();
+	await openScreen(page, 'Wealth', 'People');
 	await page.getByRole('button', { name: 'Record a loan' }).click();
 	const dialog = page.getByRole('dialog');
 	await dialog.getByLabel('Person').fill(opts.person);
@@ -115,7 +115,7 @@ test('record a lent and a borrowed loan; account balances move accordingly (Scen
 	balanceText = await accountBalanceText(page, 'Cash');
 	expect(balanceText).toContain('4500.00');
 
-	await page.getByRole('link', { name: 'People' }).click();
+	await openScreen(page, 'Wealth', 'People');
 	await expect(page.getByText('Asha')).toBeVisible();
 	await expect(page.getByText('Rohit')).toBeVisible();
 });
@@ -137,7 +137,7 @@ test('partial repayments pay down a loan to settled; overpayment and post-settle
 		account: 'Cash'
 	});
 
-	await page.getByRole('link', { name: 'People' }).click();
+	await openScreen(page, 'Wealth', 'People');
 	const ashaCard = page.locator('[data-slot="card"]').filter({ hasText: 'Asha' });
 	await expect(ashaCard.locator('[data-slot="card-content"] span.font-mono')).toHaveText(
 		'₹1,000.00'
@@ -157,7 +157,7 @@ test('partial repayments pay down a loan to settled; overpayment and post-settle
 	const balanceText = await accountBalanceText(page, 'Cash');
 	expect(balanceText).toContain('4400.00');
 
-	await page.getByRole('link', { name: 'People' }).click();
+	await openScreen(page, 'Wealth', 'People');
 
 	// Overpayment (700 > 600 remaining) is rejected — dialog stays open, nothing changes.
 	await logRepayment('700');
@@ -190,7 +190,7 @@ test('People list shows net position and flags an overdue balance; Dashboard til
 		amount: '200',
 		account: 'Cash'
 	});
-	await page.getByRole('link', { name: 'People' }).click();
+	await openScreen(page, 'Wealth', 'People');
 	const ashaCard = page.locator('[data-slot="card"]').filter({ hasText: 'Asha' });
 	await ashaCard.getByRole('button', { name: 'Log repayment' }).click();
 	await page.getByRole('dialog').getByLabel('Amount').fill('200');
@@ -216,7 +216,7 @@ test('People list shows net position and flags an overdue balance; Dashboard til
 		dueDate: todayLocalISO(yesterday)
 	});
 
-	await page.getByRole('link', { name: 'People' }).click();
+	await openScreen(page, 'Wealth', 'People');
 	const meeraCard = page.locator('[data-slot="card"]').filter({ hasText: 'Meera' });
 	await expect(meeraCard.getByText('Overdue', { exact: true })).toBeVisible();
 	await expect(meeraCard.getByText('Owed to you: ₹300.00')).toBeVisible();
@@ -306,7 +306,7 @@ test('writing off a loan does not change the account balance and excludes it fro
 	});
 	const balanceBefore = await accountBalanceText(page, 'Cash');
 
-	await page.getByRole('link', { name: 'People' }).click();
+	await openScreen(page, 'Wealth', 'People');
 	const rohitCard = page.locator('[data-slot="card"]').filter({ hasText: 'Rohit' });
 	await rohitCard.getByRole('button', { name: 'Write off' }).click();
 	await expect(rohitCard.getByText('Written off')).toBeVisible();
@@ -338,7 +338,7 @@ test('deleting a person with an open loan is blocked, and undoing a repayment re
 	});
 
 	// Scenario 6: deleting a person with an open loan is blocked.
-	await page.getByRole('link', { name: 'People' }).click();
+	await openScreen(page, 'Wealth', 'People');
 	const rohitCard = page.locator('[data-slot="card"]').filter({ hasText: 'Rohit' });
 	await rohitCard.getByRole('button', { name: 'Delete person' }).click();
 	await acceptConfirm(page);
@@ -360,7 +360,7 @@ test('deleting a person with an open loan is blocked, and undoing a repayment re
 	});
 	const balanceAfterLoan = await accountBalanceText(page, 'Cash');
 
-	await page.getByRole('link', { name: 'People' }).click();
+	await openScreen(page, 'Wealth', 'People');
 	const divyaCard = page.locator('[data-slot="card"]').filter({ hasText: 'Divya' });
 	await divyaCard.getByRole('button', { name: 'Log repayment' }).click();
 	await page.getByRole('dialog').getByLabel('Amount').fill('100');
@@ -368,7 +368,7 @@ test('deleting a person with an open loan is blocked, and undoing a repayment re
 	await expect(page.getByRole('dialog')).not.toBeVisible();
 	const balanceAfterRepayment = await accountBalanceText(page, 'Cash');
 	expect(balanceAfterRepayment).not.toBe(balanceAfterLoan);
-	await page.getByRole('link', { name: 'People' }).click();
+	await openScreen(page, 'Wealth', 'People');
 	await expect(divyaCard.locator('[data-slot="card-content"] span.font-mono')).toHaveText(
 		'₹900.00'
 	);
@@ -378,7 +378,7 @@ test('deleting a person with an open loan is blocked, and undoing a repayment re
 	await acceptConfirm(page, 'Undo this repayment?');
 	const balanceAfterUndo = await accountBalanceText(page, 'Cash');
 	expect(balanceAfterUndo).toBe(balanceAfterLoan);
-	await page.getByRole('link', { name: 'People' }).click();
+	await openScreen(page, 'Wealth', 'People');
 	await expect(divyaCard.locator('[data-slot="card-content"] span.font-mono')).toHaveText(
 		'₹1,000.00'
 	);

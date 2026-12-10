@@ -21,35 +21,33 @@ async function addAccount(page: Page, name: string) {
 	await expect(dialog).not.toBeVisible();
 }
 
-test('the sidebar groups match the hubs and only the open screen is marked', async ({ page }) => {
+test('a group entry and its strip mark only the open screen', async ({ page }) => {
 	await onboard(page, '604815');
-
-	await expect(page.locator('aside nav p')).toHaveText([
-		'Money',
-		'Plan',
-		'Wealth',
-		'Insights',
-		'Manage'
-	]);
 
 	// Budget vs. Actual lives under /budgets, but must not also light up Budgets.
 	await page.goto('/budgets/variance');
 	const sidebar = page.locator('aside');
-	await expect(sidebar.getByRole('link', { name: 'Budget vs. Actual' })).toHaveAttribute(
+	const plan = page.getByRole('navigation', { name: 'Plan screens' });
+	await expect(sidebar.getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute(
 		'aria-current',
 		'page'
 	);
-	await expect(sidebar.getByRole('link', { name: 'Budgets', exact: true })).not.toHaveAttribute(
+	await expect(plan.getByRole('link', { name: 'Budget vs. Actual' })).toHaveAttribute(
+		'aria-current',
+		'page'
+	);
+	await expect(plan.getByRole('link', { name: 'Budgets', exact: true })).not.toHaveAttribute(
 		'aria-current',
 		'page'
 	);
 
 	await page.goto('/liabilities/payoff-planner');
-	await expect(sidebar.getByRole('link', { name: 'Payoff Planner' })).toHaveAttribute(
+	const wealth = page.getByRole('navigation', { name: 'Wealth screens' });
+	await expect(wealth.getByRole('link', { name: 'Payoff Planner' })).toHaveAttribute(
 		'aria-current',
 		'page'
 	);
-	await expect(sidebar.getByRole('link', { name: 'Liabilities', exact: true })).not.toHaveAttribute(
+	await expect(wealth.getByRole('link', { name: 'Liabilities', exact: true })).not.toHaveAttribute(
 		'aria-current',
 		'page'
 	);

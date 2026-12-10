@@ -27,7 +27,14 @@ import { useQuickTour } from '../hooks/useQuickTour';
 import { useUnreadAlerts } from '../hooks/useUnreadAlerts';
 import { useWaitingReview } from '../hooks/useWaitingReview';
 import { HubTabs } from './HubTabs';
-import { HUBS, hubEntryPath, hubForPath, type Hub, type HubItem } from '../lib/hubs';
+import {
+	HUBS,
+	SIDEBAR_SECTIONS,
+	hubEntryPath,
+	hubForPath,
+	type Hub,
+	type HubItem
+} from '../lib/hubs';
 import { HUB_ICONS, SCREEN_ICONS } from './navIcons';
 import { useSession } from '../context/SessionContext';
 import { isNativeApp } from '../lib/native/platform';
@@ -58,18 +65,18 @@ type NavItem = {
 		| { hub: Hub }
 	);
 
-/** The Quick Tour points at these sidebar entries (see `tourSteps.ts`). */
+/** The Quick Tour points at these sidebar entries (see `tourSteps.ts`), by address or hub id. */
 const TOUR_TARGETS: Record<string, string> = {
 	'/accounts': 'accounts-nav',
 	'/transactions': 'transactions-nav',
-	'/budgets': 'budgets-nav',
-	'/categories': 'categories-nav',
+	plan: 'budgets-nav',
+	categories: 'categories-nav',
 	settings: 'settings-nav'
 };
 
-// The groups, their names and their screens come from `HUBS`, the same list the strip above each
-// page is drawn from, so the menu and the strip cannot disagree about what belongs together.
-// Folded hubs (Data, Automation, Settings) take one entry each, under Manage.
+// Built from `HUBS`, the same list the strip above each page is drawn from, so the menu and the
+// strip cannot disagree about what belongs together. A folded hub takes one entry; Money lists its
+// screens, the ones opened every day.
 const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
 	{
 		label: null,
@@ -78,24 +85,22 @@ const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
 			{ to: '/alerts', label: 'Alerts', icon: BellRing }
 		]
 	},
-	...HUBS.filter((hub) => !hub.folded).map((hub) => ({
-		label: hub.label,
-		items: hub.items.map((screen): NavItem => ({
-			screen,
-			label: screen.label,
-			icon: SCREEN_ICONS[screen.to],
-			dataTour: TOUR_TARGETS[screen.to]
-		}))
-	})),
-	{
-		label: 'Manage',
-		items: HUBS.filter((hub) => hub.folded).map((hub): NavItem => ({
-			hub,
-			label: hub.label,
-			icon: HUB_ICONS[hub.id],
-			dataTour: TOUR_TARGETS[hub.id]
-		}))
-	}
+	...SIDEBAR_SECTIONS.map(({ label, hubIds }) => ({
+		label,
+		items: hubIds.flatMap((id): NavItem[] => {
+			const hub = HUBS.find((h) => h.id === id);
+			if (!hub) return [];
+			if (hub.folded) {
+				return [{ hub, label: hub.label, icon: HUB_ICONS[hub.id], dataTour: TOUR_TARGETS[hub.id] }];
+			}
+			return hub.items.map((screen) => ({
+				screen,
+				label: screen.label,
+				icon: SCREEN_ICONS[screen.to],
+				dataTour: TOUR_TARGETS[screen.to]
+			}));
+		})
+	}))
 ];
 
 const navItemClass = (isActive: boolean) =>

@@ -8,7 +8,7 @@ import { MOBILE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 /**
  * A strip of the open screen's sibling screens along the top of a phone page, so related screens
  * (Budgets, Budget vs. Actual, Goals…) are one tap apart instead of a trip through the menu. Drawn
- * on a phone for every hub; from md up only for a folded hub (Data, Automation, Settings), whose
+ * on a phone for every hub; from md up only for a folded hub (every hub but Money), whose
  * screens the sidebar lists as a single entry, while it already shows every other screen itself.
  */
 export function HubTabs() {

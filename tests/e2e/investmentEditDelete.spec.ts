@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { acceptConfirm, dismissConfirm } from './helpers';
+import { acceptConfirm, dismissConfirm, openScreen } from './helpers';
 
 // A holding can be corrected and removed after it is added, and a mistyped value can be fixed —
 // before, a typo meant living with it (no edit, no delete, and re-entering a value the same day
@@ -11,7 +11,7 @@ async function onboard(page: Page, pin: string) {
 	await page.getByLabel('Confirm PIN').fill(pin);
 	await page.getByRole('button', { name: 'Set PIN' }).click();
 	await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-	await page.getByRole('link', { name: 'Investments', exact: true }).click();
+	await openScreen(page, 'Wealth', 'Investments');
 	await expect(page.getByRole('heading', { name: 'Investments' })).toBeVisible();
 }
 

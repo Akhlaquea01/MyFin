@@ -1,3 +1,4 @@
+import { openScreen } from './helpers';
 import { test, expect } from '@playwright/test';
 
 // User Story 2 (P1, spec 019): the forecast page projects a balance trajectory and warns
@@ -18,14 +19,14 @@ test('a large scheduled expense produces an advance low-balance warning', async 
 	await accountDialog.getByRole('button', { name: 'Add account' }).click();
 	await expect(accountDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Categories' }).click();
+	await openScreen(page, 'Categories', 'Categories');
 	await page.getByRole('button', { name: 'Add category' }).click();
 	const categoryDialog = page.getByRole('dialog');
 	await categoryDialog.getByLabel('Name').fill('Rent');
 	await categoryDialog.getByRole('button', { name: 'Add category' }).click();
 	await expect(categoryDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Recurring' }).click();
+	await openScreen(page, 'Plan', 'Recurring');
 	await page.getByRole('button', { name: 'Add rule' }).click();
 	const ruleDialog = page.getByRole('dialog');
 	await ruleDialog.getByLabel('Account').click();
@@ -40,7 +41,7 @@ test('a large scheduled expense produces an advance low-balance warning', async 
 	await ruleDialog.getByRole('button', { name: 'Add rule' }).click();
 	await expect(ruleDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Forecast' }).click();
+	await openScreen(page, 'Plan', 'Forecast');
 	await expect(page.getByRole('heading', { name: 'Cash-Flow Forecast' })).toBeVisible();
 	await expect(page.getByText('Low balance warning')).toBeVisible();
 });
@@ -60,6 +61,6 @@ test('an account with no history shows a low-confidence notice', async ({ page }
 	await accountDialog.getByRole('button', { name: 'Add account' }).click();
 	await expect(accountDialog).not.toBeVisible();
 
-	await page.getByRole('link', { name: 'Forecast' }).click();
+	await openScreen(page, 'Plan', 'Forecast');
 	await expect(page.getByText('Not enough recurring or historical data')).toBeVisible();
 });

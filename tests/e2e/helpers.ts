@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { HUBS } from '../../src/lib/hubs';
 
 /**
  * Deletes the persisted session handle (spec 009) so the next load goes through the lock
@@ -75,18 +76,23 @@ export async function autoAcceptConfirms(page: Page): Promise<void> {
 }
 
 /**
- * Opens one of the screens the sidebar folds into a single entry: Data (Import, Export, Backup),
- * Automation (Auto-capture, Auto-Categorize, Notifications) or Settings (Security, About). The
- * entry opens the hub's first screen and the strip along the top of the page reaches the rest.
+ * Opens a screen of a hub the sidebar shows as one entry (Categories, Plan, Wealth, Insights, Data,
+ * Settings): the entry opens the hub's first screen and the strip along the top reaches the rest.
  */
-export async function openScreen(
-	page: Page,
-	hub: 'Data' | 'Automation' | 'Settings',
-	screen: string
-): Promise<void> {
-	await page.getByRole('link', { name: hub, exact: true }).click();
+export async function openScreen(page: Page, hub: string, screen: string): Promise<void> {
+	await page.locator('aside').getByRole('link', { name: hub, exact: true }).click();
 	await page
 		.getByRole('navigation', { name: `${hub} screens` })
 		.getByRole('link', { name: screen, exact: true })
 		.click();
+}
+
+/**
+ * Clicks a menu entry by the screen's name. A screen inside a group the sidebar shows as one entry
+ * is reached through that entry and its strip; any other name is clicked as a link, as before.
+ */
+export async function clickNav(page: Page, label: string, exact = false): Promise<void> {
+	const hub = HUBS.find((h) => h.folded && h.items.some((i) => i.label === label));
+	if (hub) return openScreen(page, hub.label, label);
+	await page.getByRole('link', { name: label, exact }).click();
 }
