@@ -24,7 +24,9 @@ export async function getFinancialHealthTrend(
 	dateTo: string
 ): Promise<FinancialHealthMetrics[]> {
 	const [trend, storedBudgetItems] = await Promise.all([
-		incomeExpenseTrend(key, dateFrom, dateTo),
+		// A refund is money back, not income: counting it as both understated the savings rate.
+		// Same rule as the Dashboard's month figures.
+		incomeExpenseTrend(key, dateFrom, dateTo, { netRefunds: true, rollUp: true }),
 		budgetPerformance(key, dateFrom, dateTo)
 	]);
 	// Stored spend lags behind new entries (it only moves when a budget is opened), and adherence is

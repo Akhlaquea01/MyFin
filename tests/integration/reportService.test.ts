@@ -75,6 +75,31 @@ describe('generateReportSummary against Dexie (via the existing analyticsEngine 
 		expect(summary.isInProgress).toBe(false);
 	});
 
+	it('takes a refund off spending, so total spent equals the category list and net is unchanged', async () => {
+		await TransactionRepository.create(
+			key,
+			{ accountId, date: '2026-01-10', amount: 50000, type: 'income' },
+			[{ categoryId: salaryId, amount: 50000 }]
+		);
+		await TransactionRepository.create(
+			key,
+			{ accountId, date: '2026-01-05', amount: -12000, type: 'expense' },
+			[{ categoryId: groceriesId, amount: -12000 }]
+		);
+		await TransactionRepository.create(
+			key,
+			{ accountId, date: '2026-01-08', amount: 2000, type: 'income' },
+			[{ categoryId: groceriesId, amount: 2000 }]
+		);
+
+		const summary = await generateReportSummary(key, { type: 'monthly', year: 2026, month: 1 });
+
+		expect(summary.expense).toBe(10000);
+		expect(summary.topCategories[0].total).toBe(10000);
+		expect(summary.income).toBe(50000);
+		expect(summary.netIncome).toBe(40000);
+	});
+
 	it('sums figures across the whole year for a yearly period (quickstart Scenario 2)', async () => {
 		await TransactionRepository.create(
 			key,

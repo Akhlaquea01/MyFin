@@ -98,7 +98,8 @@ export function AnalyticsPage() {
 		void Promise.all([
 			categoryBreakdown(key, range.from, range.to, { rollUp }),
 			purposeBreakdown(key, range.from, range.to),
-			incomeExpenseTrend(key, range.from, range.to),
+			// Refunds come off money out, as in the category chart, so the two totals agree.
+			incomeExpenseTrend(key, range.from, range.to, { netRefunds: true, rollUp }),
 			cashFlowTrend(key, range.from, range.to),
 			netWorthTrend(key, range.from, range.to)
 		])
