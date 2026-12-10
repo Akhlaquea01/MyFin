@@ -6,7 +6,7 @@ const file = new File(['x'], 'receipt.jpg', { type: 'image/jpeg' });
 describe('resolveShareDestination', () => {
 	it('sends text to Quick Add', () => {
 		expect(resolveShareDestination({ sharedText: 'Rs.5 debited', file: null })).toEqual({
-			to: '/quick-add',
+			to: '/paste',
 			state: { sharedText: 'Rs.5 debited' }
 		});
 	});

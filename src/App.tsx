@@ -72,10 +72,6 @@ const ShareTargetLandingPage = lazyPage(
 	'ShareTargetLandingPage'
 );
 const ReviewPage = lazyPage(() => import('./pages/ReviewPage'), 'ReviewPage');
-const BulkTextImportPage = lazyPage(
-	() => import('./pages/BulkTextImportPage'),
-	'BulkTextImportPage'
-);
 const BudgetsPage = lazyPage(() => import('./pages/BudgetsPage'), 'BudgetsPage');
 const RecurringPage = lazyPage(() => import('./pages/RecurringPage'), 'RecurringPage');
 const RecurringUpcomingPage = lazyPage(
@@ -338,9 +334,8 @@ function Gate() {
 							<Route path="transactions/new" element={<NewTransactionPage />} />
 							<Route path="transactions/transfer" element={<TransferPage />} />
 							<Route path="categories" element={<CategoriesPage />} />
-							<Route path="quick-add" element={<QuickAddPage />} />
+							<Route path="paste" element={<QuickAddPage />} />
 							<Route path="review" element={<ReviewPage />} />
-							<Route path="import/bulk-text" element={<BulkTextImportPage />} />
 							<Route
 								path="budgets"
 								element={

@@ -63,8 +63,8 @@ async function seedLongQueue(page: Page, pin: string) {
 	writeFileSync(file, lines.join('\n'));
 
 	await goTo(page, 'Review', 'Review Queue');
-	await page.getByRole('link', { name: 'Bulk import' }).click();
-	await expect(page.getByRole('heading', { name: 'Bulk Text Import' })).toBeVisible();
+	await page.getByRole('link', { name: 'Paste messages' }).click();
+	await expect(page.getByRole('heading', { name: 'Many messages from a file' })).toBeVisible();
 	await page.locator('input[type="file"]').setInputFiles(file);
 	await page.getByLabel('Account').click();
 	await page.getByRole('option', { name: 'Checking', exact: true }).click();

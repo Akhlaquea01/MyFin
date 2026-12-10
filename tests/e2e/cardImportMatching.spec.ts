@@ -17,7 +17,7 @@ async function onboard(page: Page, pin: string) {
 }
 
 async function goTo(page: Page, linkName: string, headingName: string) {
-	// exact:true — the Bulk Text Import result panel's "Go to review queue" link otherwise
+	// exact:true — the bulk import result panel's "Go to review queue" link otherwise
 	// substring-matches a bare 'Review' nav-link lookup.
 	await clickNav(page, linkName, true);
 	await expect(page.getByRole('heading', { name: headingName })).toBeVisible();
@@ -58,8 +58,8 @@ test.describe('card identifier matching', () => {
 
 		// --- Single match: pre-selected, overridable, not blocking ---
 		await goTo(page, 'Review', 'Review Queue');
-		await page.getByRole('link', { name: 'Bulk import' }).click();
-		await expect(page.getByRole('heading', { name: 'Bulk Text Import' })).toBeVisible();
+		await page.getByRole('link', { name: 'Paste messages' }).click();
+		await expect(page.getByRole('heading', { name: 'Many messages from a file' })).toBeVisible();
 
 		const singleMatchPath = join(tmpDir, 'single-match.txt');
 		writeFileSync(singleMatchPath, 'Rs.500 debited on card ending 4321 at Amazon');
@@ -73,7 +73,7 @@ test.describe('card identifier matching', () => {
 		// --- Multiple matches: file-level disambiguation required; per-line routing still splits
 		//     correctly between both cards regardless of which one is picked as the default ---
 		await goTo(page, 'Review', 'Review Queue');
-		await page.getByRole('link', { name: 'Bulk import' }).click();
+		await page.getByRole('link', { name: 'Paste messages' }).click();
 		const mixedPath = join(tmpDir, 'mixed-match.txt');
 		writeFileSync(
 			mixedPath,
@@ -98,7 +98,7 @@ test.describe('card identifier matching', () => {
 
 		// --- No match: falls back to the existing manual picker, unchanged and not blocked ---
 		await goTo(page, 'Review', 'Review Queue');
-		await page.getByRole('link', { name: 'Bulk import' }).click();
+		await page.getByRole('link', { name: 'Paste messages' }).click();
 		const noMatchPath = join(tmpDir, 'no-match.txt');
 		writeFileSync(noMatchPath, 'Rs.100 debited at Local Store');
 		await page.locator('input[type="file"]').setInputFiles(noMatchPath);

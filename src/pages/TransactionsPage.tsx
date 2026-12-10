@@ -943,7 +943,7 @@ export function TransactionsPage() {
 										<Link to="/transactions/new">Add your first one</Link>
 									</Button>
 									<Button size="sm" variant="outline" asChild>
-										<Link to="/quick-add">Paste a bank message</Link>
+										<Link to="/paste">Paste a bank message</Link>
 									</Button>
 									<Button size="sm" variant="outline" asChild>
 										<Link to="/import">Upload a statement file</Link>

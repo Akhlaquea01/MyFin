@@ -61,7 +61,7 @@ test('a pasted card-payment message is recorded as one transfer, not an expense 
 	await goTo(page, 'Accounts', 'Accounts');
 	await expect(accountCard(page, 'HDFC Card').getByText('Used ₹8,000.00')).toBeVisible();
 
-	await goTo(page, 'Quick Add', 'Quick Add');
+	await goTo(page, 'Paste messages', 'Paste messages');
 	await page
 		.getByLabel('Paste a payment notification')
 		.fill('Rs.3000.00 debited from A/c XX9999 towards credit card ending 1234');
@@ -117,7 +117,7 @@ test('a card payment imported as a plain expense can be recorded as a transfer f
 	await addCard(page, 'ICICI Card', '6000', '5678');
 
 	// A bank statement line that names the card: stays on the bank (it is the bank's debit).
-	await goTo(page, 'Quick Add', 'Quick Add');
+	await goTo(page, 'Paste messages', 'Paste messages');
 	await page
 		.getByLabel('Paste a payment notification')
 		.fill('Rs.2500.00 debited from A/c XX9999 for CREDIT CARD PAYMENT ICICI');

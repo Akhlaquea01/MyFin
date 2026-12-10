@@ -159,7 +159,7 @@ export default defineConfig(({ mode }) => ({
 				// Long-press on the installed icon: the two ways to record something in a couple of taps.
 				shortcuts: [
 					{ name: 'New transaction', url: '/transactions/new' },
-					{ name: 'Paste a bank message', url: '/quick-add' }
+					{ name: 'Paste bank messages', url: '/paste' }
 				],
 				// A single share_target (the platform allows only one) handles both a
 				// text/URL share and an image share.

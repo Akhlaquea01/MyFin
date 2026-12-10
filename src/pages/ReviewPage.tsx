@@ -716,8 +716,8 @@ export function ReviewPage() {
 			<div className="mb-4 flex items-center justify-between">
 				<h1 className="text-2xl font-semibold tracking-tight">Review Queue</h1>
 				<Button variant="outline" asChild>
-					<Link to="/import/bulk-text">
-						<Upload /> Bulk import
+					<Link to="/paste">
+						<Upload /> Paste messages
 					</Link>
 				</Button>
 			</div>
@@ -785,7 +785,7 @@ export function ReviewPage() {
 						</p>
 						<div className="mt-1 flex flex-wrap justify-center gap-2">
 							<Button size="sm" variant="outline" asChild>
-								<Link to="/quick-add">Paste a bank message</Link>
+								<Link to="/paste">Paste a bank message</Link>
 							</Button>
 							<Button size="sm" variant="outline" asChild>
 								<Link to="/import">Upload a statement file</Link>

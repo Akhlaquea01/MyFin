@@ -2,16 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Upload } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button } from '../components/ui/button';
-import { Label } from '../components/ui/label';
-import { Card, CardContent } from '../components/ui/card';
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue
-} from '../components/ui/select';
+import { Button } from './ui/button';
+import { Label } from './ui/label';
+import { Card, CardContent } from './ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { useSession } from '../context/SessionContext';
 import { AccountRepository } from '../data/dexie/accountRepository';
 import { importBulkText, type ImportResult } from '../data/io/bulkTextImportService';
@@ -24,7 +18,7 @@ import type { Account } from '../domain/entities';
 // Spec 017, User Story 5: detects a tagged credit card's identifier in the pasted/uploaded text
 // and pre-selects it as the destination, asking the user to disambiguate when more than one
 // tagged card matches (FR-020/FR-022/FR-023).
-export function BulkTextImportPage() {
+export function BulkTextImportCard() {
 	const { getEncryptionKey } = useSession();
 	const key = getEncryptionKey();
 
@@ -102,8 +96,10 @@ export function BulkTextImportPage() {
 	}
 
 	return (
-		<div className="mx-auto max-w-xl px-4 py-8 sm:px-6">
-			<h1 className="mb-6 text-2xl font-semibold tracking-tight">Bulk Text Import</h1>
+		<section aria-labelledby="bulk-text-heading" className="mt-8">
+			<h2 id="bulk-text-heading" className="mb-3 text-lg font-semibold tracking-tight">
+				Many messages from a file
+			</h2>
 
 			<Card>
 				<CardContent className="flex flex-col gap-4 pt-6">
@@ -218,6 +214,6 @@ export function BulkTextImportPage() {
 					</CardContent>
 				</Card>
 			)}
-		</div>
+		</section>
 	);
 }

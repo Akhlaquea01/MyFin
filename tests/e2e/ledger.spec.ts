@@ -121,7 +121,7 @@ test.describe('Core Ledger', () => {
 
 		// Merchant-only, no notes, created via Quick Add so it lands unreviewed — the one
 		// transaction we can check identically across all three surfaces (FR-014).
-		await goTo(page, 'Quick Add', 'Quick Add');
+		await goTo(page, 'Paste messages', 'Paste messages');
 		await page
 			.getByLabel('Paste a payment notification')
 			.fill('Rs.200.00 debited at Cafe Coffee Day');

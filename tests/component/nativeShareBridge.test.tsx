@@ -86,7 +86,7 @@ describe('NativeShareBridge', () => {
 		native.queue = [{ text: 'Rs.250.00 debited from A/c XX1234 to SWIGGY' }];
 		render(<App />);
 
-		await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/quick-add'));
+		await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/paste'));
 		expect(screen.getByTestId('sharedText')).toHaveTextContent(
 			'Rs.250.00 debited from A/c XX1234 to SWIGGY'
 		);
@@ -128,7 +128,7 @@ describe('NativeShareBridge', () => {
 			native.queue = [{ text: 'Rs.5 debited' }];
 			render(<App start="/transactions/new" dirty />);
 
-			await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/quick-add'));
+			await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/paste'));
 			expect(confirm).toHaveBeenCalledTimes(1);
 		});
 
@@ -151,20 +151,20 @@ describe('NativeShareBridge', () => {
 			native.queue = [{ text: 'Rs.5 debited' }];
 			render(<App />);
 
-			await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/quick-add'));
+			await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/paste'));
 			expect(confirm).not.toHaveBeenCalled();
 		});
 	});
 
 	it('picks up a share that arrives while the app is open, even when already on Quick Add', async () => {
-		render(<App start="/quick-add" />);
+		render(<App start="/paste" />);
 		await waitFor(() => expect(native.listener).not.toBeNull());
 
 		native.queue = [{ text: 'second share' }];
 		native.listener?.();
 
 		await waitFor(() => expect(screen.getByTestId('sharedText')).toHaveTextContent('second share'));
-		expect(screen.getByTestId('path')).toHaveTextContent('/quick-add');
+		expect(screen.getByTestId('path')).toHaveTextContent('/paste');
 	});
 
 	it('tells the user when a shared image could not be taken, and does not navigate if that is all there was', async () => {
@@ -181,7 +181,7 @@ describe('NativeShareBridge', () => {
 		native.queue = [{ text: 'caption', imageProblem: 'unreadable' }];
 		render(<App />);
 
-		await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/quick-add'));
+		await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/paste'));
 		expect(toast.error).toHaveBeenCalledWith("Couldn't read the shared image.");
 	});
 

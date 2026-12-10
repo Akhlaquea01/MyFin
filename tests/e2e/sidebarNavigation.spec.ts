@@ -36,8 +36,7 @@ test('the sidebar has eleven entries, each group reaching its screens through a 
 	const dataStrip = page.getByRole('navigation', { name: 'Data screens' });
 	await expect(dataStrip.getByRole('link')).toHaveText([
 		'Import',
-		'Quick Add',
-		'Bulk import',
+		'Paste messages',
 		'Check statement',
 		'Export',
 		'Backup'

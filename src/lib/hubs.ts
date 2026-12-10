@@ -76,8 +76,7 @@ export const HUBS: Hub[] = [
 		folded: true,
 		items: [
 			{ to: '/import', label: 'Import' },
-			{ to: '/quick-add', label: 'Quick Add' },
-			{ to: '/import/bulk-text', label: 'Bulk import' },
+			{ to: '/paste', label: 'Paste messages' },
 			{ to: '/reconcile', label: 'Check statement' },
 			{ to: '/export', label: 'Export' },
 			{ to: '/backup', label: 'Backup' }

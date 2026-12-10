@@ -645,7 +645,7 @@ The sidebar's last group, "Data & settings", listed nine links. It is now **Mana
 
 - **Hubs**: `Hub.folded` and `hubEntryPath` in [`hubs.ts`](../../src/lib/hubs.ts) are the single description of which screens belong together; the sidebar's folded entries are built from it (`hubEntry` in [`AppShell.tsx`](../../src/components/AppShell.tsx)), and [`HubTabs.tsx`](../../src/components/HubTabs.tsx) draws the strip.
 - **Tests**: `openScreen` in [`tests/e2e/helpers.ts`](../../tests/e2e/helpers.ts) opens a screen through its entry and strip; [`sidebarNavigation.spec.ts`](../../tests/e2e/sidebarNavigation.spec.ts) covers the grouping.
-- **No data or schema change.**
+- **No schema change**; only saved alert addresses are rewritten (above).
 
 ### Not done
 
@@ -673,7 +673,7 @@ Every build from `master` used to be a zipped workflow artifact that had to be d
 - **Web side**: [`nativeAppUpdate.ts`](../../src/lib/native/nativeAppUpdate.ts) wraps the plugin and maps its error codes to messages; [`appUpdateStore.ts`](../../src/lib/appUpdateStore.ts) is the state machine (kept at module level so a download survives leaving the page); [`AppUpdateCard.tsx`](../../src/components/AppUpdateCard.tsx) is the card, shown by [`AboutPage.tsx`](../../src/pages/AboutPage.tsx) only when the plugin exists.
 - **CI**: [`build-apk.yml`](../../.github/workflows/build-apk.yml) computes the version, passes it to Vite (`APP_VERSION`, read in `vite.config.ts`) and Gradle, checks the built APK carries it, and a separate `release` job (the only one with `contents: write`) publishes it. Only the newest commit on `master` is published.
 - **Tests**: [`appUpdateStore.test.ts`](../../tests/unit/appUpdateStore.test.ts), [`appUpdateCard.test.tsx`](../../tests/component/appUpdateCard.test.tsx) and [`aboutPageUpdates.test.tsx`](../../tests/component/aboutPageUpdates.test.tsx).
-- **No data or schema change.**
+- **No schema change**; only saved alert addresses are rewritten (above).
 
 ### Needs a device check
 
@@ -842,19 +842,16 @@ The sidebar listed 22 entries for 33 screens. It now has 11: Dashboard and Alert
 
 - **Money**: Transactions, Review, Accounts, and **Categories** (Categories and Auto-Categorize).
 - **Track**: **Plan** (Budgets, Savings Goals, Recurring, Forecast), **Wealth** (Net Worth, Investments, Liabilities, People), **Insights** (Analytics, Financial Health).
-- **Manage**: **Data** (Import, Quick Add, Bulk import, Check statement, Export, Backup) and **Settings** (Security, Notifications, Auto-capture in the Android app, About).
-- The **Automation** group is gone: Auto-Categorize sits with Categories, Notifications and Auto-capture under Settings. Quick Add left the sidebar; it stays on the phone's + button, the Transactions page and the Data strip.
+- **Manage**: **Data** (Import, Paste messages, Check statement, Export, Backup) and **Settings** (Security, Notifications, Auto-capture in the Android app, About).
+- The **Automation** group is gone: Auto-Categorize sits with Categories, Notifications and Auto-capture under Settings. **Quick Add and Bulk import are one screen, Paste messages** (`/paste`): paste one message at the top, or choose a text file of many below. It is on the phone's + button, the Transactions and Review pages, the Data strip, the installed app's long-press shortcut, and is where shared text lands (PWA share target and Android).
 - **Tabs instead of sub-screens**: Budgets has a **Budget vs. Actual** tab (`/budgets?view=variance`), Recurring an **Upcoming** tab (`/recurring?view=upcoming`), Liabilities a **Payoff Planner** tab (`/liabilities?view=payoff-planner`). Switching tabs replaces the history entry, like the strip.
-- **Old addresses removed** (owner's call, 2026-12-10: no redirects): `/budgets/variance`, `/recurring/upcoming`, `/liabilities/payoff-planner` and `/subscriptions` now show Page not found. A recurring-bill notification opens the Upcoming tab, and alerts saved before this change are rewritten to it after unlock (`NotificationInboxRepository.migrateLegacyRoutes`, run on every unlock because routes are encrypted and a restored backup can bring old ones back).
+- **Old addresses removed** (owner's call, 2026-12-10: no redirects): `/budgets/variance`, `/recurring/upcoming`, `/liabilities/payoff-planner`, `/subscriptions`, `/quick-add` and `/import/bulk-text` now show Page not found. A recurring-bill notification opens the Upcoming tab, and alerts saved before this change are rewritten to it after unlock (`NotificationInboxRepository.migrateLegacyRoutes`, run on every unlock because routes are encrypted and a restored backup can bring old ones back).
 - The Quick Tour's third step points at **Plan**.
 
 ### Domain Engine & Architecture
 
 - [`hubs.ts`](../../src/lib/hubs.ts): every hub but Money is `folded`; `SIDEBAR_SECTIONS` places the hubs under Money, Track and Manage. [`AppShell.tsx`](../../src/components/AppShell.tsx) builds the sidebar from it.
+- [`QuickAddPage.tsx`](../../src/pages/QuickAddPage.tsx) is the Paste messages screen; the file import below it is [`BulkTextImportCard.tsx`](../../src/components/BulkTextImportCard.tsx).
 - [`TabbedScreen.tsx`](../../src/components/TabbedScreen.tsx): one address with several views picked by `?view=`; an unknown view falls back to the first. The view pages keep their own components.
 - **Tests**: [`hubs.test.ts`](../../tests/unit/hubs.test.ts), [`tabbedScreen.test.tsx`](../../tests/component/tabbedScreen.test.tsx), [`sidebarNavigation.spec.ts`](../../tests/e2e/sidebarNavigation.spec.ts), [`navigationHistory.spec.ts`](../../tests/e2e/navigationHistory.spec.ts); end-to-end specs reach a screen through `clickNav`/`openScreen` in [`helpers.ts`](../../tests/e2e/helpers.ts).
-- **No data or schema change.**
-
-### Next
-
-- Quick Add and Bulk import become one Paste messages screen, and their old addresses are removed.
+- **No schema change**; only saved alert addresses are rewritten (above).

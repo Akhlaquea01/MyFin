@@ -233,7 +233,7 @@ function BottomBar({ onOpenMenu }: { onOpenMenu: () => void }) {
 							<Link to="/transactions/new">New transaction</Link>
 						</DropdownMenuItem>
 						<DropdownMenuItem asChild>
-							<Link to="/quick-add">Paste a bank message</Link>
+							<Link to="/paste">Paste bank messages</Link>
 						</DropdownMenuItem>
 						<DropdownMenuItem asChild>
 							<Link to="/transactions/transfer">Move money between accounts</Link>

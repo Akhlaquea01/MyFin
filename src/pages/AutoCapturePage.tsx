@@ -575,7 +575,7 @@ export function AutoCapturePage() {
 								<div className="flex flex-wrap gap-2">
 									{inRouter && (
 										<Button size="sm" variant="outline" asChild>
-											<Link to="/quick-add" state={{ sharedText: item.text }}>
+											<Link to="/paste" state={{ sharedText: item.text }}>
 												Add by hand
 											</Link>
 										</Button>

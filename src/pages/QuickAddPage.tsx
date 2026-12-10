@@ -7,6 +7,7 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
 import { Card, CardContent } from '../components/ui/card';
+import { BulkTextImportCard } from '../components/BulkTextImportCard';
 import {
 	Select,
 	SelectContent,
@@ -157,7 +158,7 @@ export function QuickAddPage() {
 	const effectiveCategoryId = categoryChoice ?? suggestedCategoryId ?? UNCATEGORIZED_CATEGORY_ID;
 
 	// Spec 018, User Story 1 (FR-001-FR-006): reuses `findCardMatches` (spec 017) already relied
-	// on by ImportPage/BulkTextImportPage, plus the digits saved on bank accounts — a single
+	// on by ImportPage/BulkTextImportCard, plus the digits saved on bank accounts — a single
 	// tagged match pre-selects that account (with the reason shown); more than one never
 	// guesses, it prompts; zero matches leaves the
 	// account field exactly as it behaves today. `accountsList` defaults to current state so
@@ -299,7 +300,7 @@ export function QuickAddPage() {
 
 	return (
 		<div className="mx-auto max-w-xl px-4 py-8 sm:px-6">
-			<h1 className="mb-6 text-2xl font-semibold tracking-tight">Quick Add</h1>
+			<h1 className="mb-6 text-2xl font-semibold tracking-tight">Paste messages</h1>
 
 			<Card className="mb-6">
 				<CardContent className="flex flex-col gap-3 pt-6">
@@ -511,6 +512,8 @@ export function QuickAddPage() {
 					</CardContent>
 				</Card>
 			)}
+
+			<BulkTextImportCard />
 		</div>
 	);
 }

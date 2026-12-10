@@ -104,7 +104,7 @@ test('shares text into a pre-parsed Quick Add screen (Scenario 1, FR-002)', asyn
 
 	await submitShare(page, { text: 'Rs.250.00 debited from A/c XX1234 to Coffee Shop Ref No 999' });
 
-	await expect(page.getByRole('heading', { name: 'Quick Add' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Paste messages' })).toBeVisible();
 	await expect(page.getByLabel('Paste a payment notification')).toHaveValue(
 		'Rs.250.00 debited from A/c XX1234 to Coffee Shop Ref No 999'
 	);
@@ -129,7 +129,7 @@ test('shared text survives a locked app and appears after unlocking (Scenario 2,
 	await page.getByLabel('PIN').fill('618227');
 	await page.getByRole('button', { name: 'Unlock' }).click();
 
-	await expect(page.getByRole('heading', { name: 'Quick Add' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Paste messages' })).toBeVisible();
 	await expect(page.getByLabel('Paste a payment notification')).toHaveValue(
 		'Rs.99.00 debited from A/c XX5555 to Metro Card'
 	);
@@ -182,7 +182,7 @@ test('shared text is not lost when blocked by a second instance (Scenario 6, FR-
 	await pageA.close();
 	// pageB is promoted to primary, resumes the session pageA already had (spec 009), and
 	// then finally mounts the router — matching the still-present share-target-landing URL.
-	await expect(pageB.getByRole('heading', { name: 'Quick Add' })).toBeVisible({
+	await expect(pageB.getByRole('heading', { name: 'Paste messages' })).toBeVisible({
 		timeout: 10000
 	});
 	await expect(pageB.getByLabel('Paste a payment notification')).toHaveValue(

@@ -105,7 +105,7 @@ export function ImportPage() {
 		setCardMatchReason(null);
 		setCardDisambiguation(null);
 		if (accountColumn !== NONE || descriptionColumn === NONE || !parsed) return;
-		// See BulkTextImportPage: card *payment* lines must not vote on the file's destination.
+		// See BulkTextImportCard: card *payment* lines must not vote on the file's destination.
 		const text = previewRows(parsed)
 			.map((r) => r[descriptionColumn] ?? '')
 			.filter((cell) => !detectCardPayment(cell))
@@ -307,10 +307,7 @@ export function ImportPage() {
 					</p>
 					<p className="text-sm text-muted-foreground">
 						Have bank messages instead of a file?{' '}
-						<Link
-							to="/import/bulk-text"
-							className="font-medium text-primary underline underline-offset-2"
-						>
+						<Link to="/paste" className="font-medium text-primary underline underline-offset-2">
 							Paste several at once
 						</Link>
 						.
