@@ -38,7 +38,10 @@ export const NotificationInboxRepository = {
 	): Promise<InboxNotification | null> {
 		const existing = await db.notificationInbox.where('dedupeKey').equals(input.dedupeKey).first();
 		if (existing) return null;
-		const now = Date.now();
+		// Strictly after the newest entry: several alerts are often listed in the same millisecond,
+		// and a tie left their order (and which one the trim drops) to chance.
+		const newest = await db.notificationInbox.orderBy('createdAt').last();
+		const now = Math.max(Date.now(), (newest?.createdAt ?? 0) + 1);
 		const item: InboxNotification = {
 			id: crypto.randomUUID(),
 			...input,

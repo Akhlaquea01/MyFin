@@ -93,9 +93,18 @@ describe('Alerts inbox', () => {
 		});
 
 		it('lists an occurrence once, newest first, and counts the unread without decrypting', async () => {
+			// Same millisecond for all three, as when a check lists several alerts at once.
+			const clock = vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
+			// Ids that sort oldest first, so a tie on time cannot pass by luck.
+			let n = 0;
+			const ids = vi
+				.spyOn(crypto, 'randomUUID')
+				.mockImplementation(() => `00000000-0000-4000-8000-00000000000${n++}` as const);
 			const first = await NotificationInboxRepository.addIfMissing(key, item(1));
 			const duplicate = await NotificationInboxRepository.addIfMissing(key, item(1));
 			await NotificationInboxRepository.addIfMissing(key, item(2));
+			clock.mockRestore();
+			ids.mockRestore();
 
 			expect(first).not.toBeNull();
 			expect(duplicate).toBeNull();
