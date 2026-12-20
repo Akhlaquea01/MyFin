@@ -33,7 +33,8 @@ function announce(result: DrainResult): void {
 			}
 		);
 	}
-	if (created === 0 && paired === 0) return;
+	// A note from the alert changes an entry's title, so an open Review page must reload too.
+	if (created === 0 && paired === 0 && result.notesAttached === 0) return;
 	if (created > 0) {
 		toast.success(
 			created === 1

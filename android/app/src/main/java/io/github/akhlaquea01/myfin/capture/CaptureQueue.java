@@ -109,8 +109,22 @@ final class CaptureQueue {
         return out;
     }
 
+    /** Captured messages waiting; notes the user typed about them are not counted. */
     synchronized int count() {
+        int count = 0;
+        for (String key : items().keySet()) {
+            if (!isNote(key)) count++;
+        }
+        return count;
+    }
+
+    /** Everything queued, notes included: what a drain still has to read. */
+    synchronized int total() {
         return items().size();
+    }
+
+    private static boolean isNote(String key) {
+        return key.length() > ID_OFFSET && key.startsWith(CaptureIntake.NOTE_ID_PREFIX, ID_OFFSET);
     }
 
     /** Removes the items with these ids and returns how many were removed. */

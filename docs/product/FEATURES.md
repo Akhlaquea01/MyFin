@@ -855,3 +855,26 @@ The sidebar listed 22 entries for 33 screens. It now has 11: Dashboard and Alert
 - [`TabbedScreen.tsx`](../../src/components/TabbedScreen.tsx): one address with several views picked by `?view=`; an unknown view falls back to the first. The view pages keep their own components.
 - **Tests**: [`hubs.test.ts`](../../tests/unit/hubs.test.ts), [`tabbedScreen.test.tsx`](../../tests/component/tabbedScreen.test.tsx), [`sidebarNavigation.spec.ts`](../../tests/e2e/sidebarNavigation.spec.ts), [`navigationHistory.spec.ts`](../../tests/e2e/navigationHistory.spec.ts); end-to-end specs reach a screen through `clickNav`/`openScreen` in [`helpers.ts`](../../tests/e2e/helpers.ts).
 - **No schema change**; only saved alert addresses are rewritten (above).
+
+## Feature 032: What Was It For? — Notes at Payment Time
+
+### Overview
+
+Captured payments landed in Review with only the bank's payee text (often a UPI id), so by the time the owner reviewed them they could not remember what many were for. The reason can now be written down the moment the payment happens, and Review asks for it on every card.
+
+### Key Capabilities
+
+- **Reply from the alert (Android)**: MyFin's "N new transactions to review" alert gets a **What was it for?** reply for the latest captured payment, labelled by its time only ("What was the 2:14 PM payment for?"), so no amount or payee is shown. The typed note is sealed like a captured message and queued; after unlock it becomes the entry's note (its title). The alert then says **Note saved**.
+- The note goes on the entry made from that message, or the one it was folded into (SMS + app notification). If that message did not become an entry (for example, a bank alert that was not a payment arrived just after), it goes on the closest captured entry within 15 minutes. A note whose payment has not been filed yet waits up to two days, then is dropped. A note on an entry that already has one is added after it (`Food · team lunch`); an entry already confirmed still gets it.
+- **Review card**: a **What was this for?** field on every card, saved when it loses focus or on Confirm; the card shows the payment time next to the date and, once there is a note, the merchant as well.
+
+### Domain Engine & Architecture
+
+- Native: [`CaptureNoteReceiver.java`](../../android/app/src/main/java/io/github/akhlaquea01/myfin/capture/CaptureNoteReceiver.java) takes the reply; `CaptureIntake.captureNote` seals `{kind: 'note', note, forReceivedAt, receivedAt}` into the same queue under an id starting `note-`. `CaptureQueue.count()` (the alert and status) leaves notes out; `total()` (drain and ack) counts them.
+- Web: [`captureDrain.ts`](../../src/data/io/captureDrain.ts) separates notes from messages and, after each batch is filed, hands them to [`captureNoteService.ts`](../../src/data/io/captureNoteService.ts); matching and merging are in [`captureNote.ts`](../../src/domain/capture/captureNote.ts).
+- **Tests**: [`captureNote.test.ts`](../../tests/unit/captureNote.test.ts), [`captureDrain.test.ts`](../../tests/integration/captureDrain.test.ts), [`reviewEdit.spec.ts`](../../tests/e2e/reviewEdit.spec.ts).
+- **No schema change**: the note is the entry's existing `notes`.
+
+### Needs a device check
+
+- The inline reply on a real phone (Android 12+ needs the mutable reply intent), and that the alert updates to **Note saved** instead of spinning.

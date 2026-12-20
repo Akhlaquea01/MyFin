@@ -96,6 +96,15 @@ import { formatMoney } from '../domain/shared/money';
 /** How many waiting entries are loaded, decrypted and drawn at a time. */
 const PAGE_SIZE = 50;
 
+/** When a captured payment happened, as the bank states it or else when the message arrived:
+ *  the time is often what jogs the memory of what a payment was for. */
+function paymentTime(capture: CaptureInfo): string {
+	return new Date(capture.txnAt ?? capture.receivedAt).toLocaleTimeString(undefined, {
+		hour: 'numeric',
+		minute: '2-digit'
+	});
+}
+
 /** Where a captured entry came from, in one line: the sender, when it arrived, and anything the
  *  user should know about how it was filed. */
 function describeCaptureSource(capture: CaptureInfo): string {
@@ -163,6 +172,10 @@ export function ReviewPage() {
 	);
 	const [categoryChoice, setCategoryChoice] = useState<Record<string, string>>({});
 	const [tagsInput, setTagsInput] = useState<Record<string, string>>({});
+	// "What was this for?" as typed on each row, saved when the field loses focus or on Confirm.
+	const [noteInput, setNoteInput] = useState<Record<string, string>>({});
+	// One note save at a time per row, so Confirm can wait for a save that blur just started.
+	const noteSavesRef = useRef<Record<string, Promise<void>>>({});
 	const [loading, setLoading] = useState(true);
 	const [recurringTarget, setRecurringTarget] = useState<Transaction | null>(null);
 	const [recurringFrequency, setRecurringFrequency] = useState<RecurringFrequency>('monthly');
@@ -430,6 +443,35 @@ export function ReviewPage() {
 		});
 	}
 
+	/** Saves the row's typed note, if it changed. Not through runForRow: blur fires as Confirm is
+	 *  tapped, and a busy row would swallow that tap. */
+	function saveNote(id: string, typed: string | undefined): Promise<void> {
+		const run = async () => {
+			if (typed === undefined) return;
+			const notes = typed.trim() || null;
+			const current = await TransactionRepository.getById(key, id);
+			if (!current || (current.notes ?? null) === notes) return;
+			const updated = await TransactionEngine.editTransaction(key, id, { notes });
+			setItems((prev) => prev.map((t) => (t.id === id ? updated : t)));
+		};
+		const next = (noteSavesRef.current[id] ?? Promise.resolve()).then(run);
+		noteSavesRef.current[id] = next.catch(() => {});
+		return next;
+	}
+
+	/** Opens Edit on the entry as saved, after any note typed on the row, so the dialog neither
+	 *  shows nor saves back the note from before. */
+	async function openEdit(tx: Transaction) {
+		try {
+			await saveNote(tx.id, noteInput[tx.id]);
+			setEditTarget((await TransactionRepository.getById(key, tx.id)) ?? tx);
+		} catch (err) {
+			toast.error(
+				`Could not save the note: ${err instanceof Error ? err.message : 'unknown error'}`
+			);
+		}
+	}
+
 	/**
 	 * Runs one Confirm/Discard for an entry at most once at a time and reports a failure instead of
 	 * letting it vanish as an unhandled rejection. A double-tap used to confirm twice (counting the
@@ -455,6 +497,7 @@ export function ReviewPage() {
 
 	async function acceptOne(tx: Transaction) {
 		const categoryId = categoryChoice[tx.id] ?? UNCATEGORIZED_CATEGORY_ID;
+		await saveNote(tx.id, noteInput[tx.id]);
 		await confirmOne(tx);
 
 		// "Always file this merchant here": turns the choice just made into a rule, and applies it
@@ -858,7 +901,13 @@ export function ReviewPage() {
 												{formatTransactionLabel(tx, merchants)}
 											</p>
 											<div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-												<span>{tx.date}</span>
+												<span>
+													{tx.date}
+													{tx.capture ? ` · ${paymentTime(tx.capture)}` : ''}
+												</span>
+												{tx.notes && merchantName(tx.merchantId) && (
+													<span>{merchantName(tx.merchantId)}</span>
+												)}
 												{hasAccountChoice || accounts.length > 1 ? (
 													<Select
 														value={tx.accountId}
@@ -904,7 +953,7 @@ export function ReviewPage() {
 												variant="ghost"
 												aria-label="Edit transaction"
 												disabled={busyIds.has(tx.id)}
-												onClick={() => setEditTarget(tx)}
+												onClick={() => void openEdit(tx)}
 											>
 												<Pencil />
 											</Button>
@@ -927,6 +976,27 @@ export function ReviewPage() {
 											onRemoveThis={() => void reject(tx)}
 										/>
 									)}
+
+									<div className="flex flex-col gap-1.5">
+										<Label htmlFor={`note-${tx.id}`}>What was this for?</Label>
+										<Input
+											id={`note-${tx.id}`}
+											placeholder="e.g. Lunch with Ravi, electricity bill"
+											maxLength={200}
+											value={noteInput[tx.id] ?? tx.notes ?? ''}
+											onChange={(e) =>
+												setNoteInput((prev) => ({ ...prev, [tx.id]: e.target.value }))
+											}
+											onBlur={() =>
+												void saveNote(tx.id, noteInput[tx.id]).catch((err: unknown) =>
+													toast.error(
+														`Could not save the note: ${err instanceof Error ? err.message : 'unknown error'}`
+													)
+												)
+											}
+											className="h-11 md:h-9"
+										/>
+									</div>
 
 									<div className="flex flex-col gap-1.5">
 										<Label htmlFor={`category-${tx.id}`}>Category</Label>
@@ -1092,7 +1162,16 @@ export function ReviewPage() {
 					initialCategoryId={categoryChoice[editTarget.id]}
 					initialTagsText={tagsInput[editTarget.id]}
 					onOpenChange={(open) => !open && setEditTarget(null)}
-					onSaved={() => void reloadRow(editTarget.id)}
+					onSaved={() => {
+						const id = editTarget.id;
+						// The dialog may have changed the note; show what it saved, not the old draft.
+						setNoteInput((prev) => {
+							const next = { ...prev };
+							delete next[id];
+							return next;
+						});
+						void reloadRow(id);
+					}}
 					onRecordAsTransfer={(tx) => setConvertTarget(tx)}
 				/>
 			)}
