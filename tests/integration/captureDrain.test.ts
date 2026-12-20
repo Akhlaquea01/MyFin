@@ -202,6 +202,81 @@ describe('capture setup and drain', () => {
 			expect((await UserProfileRepository.get())?.capture?.lastDrainAt).toBeGreaterThan(0);
 		});
 
+		it('puts a "What was it for?" note from the alert on the entry its payment made', async () => {
+			await enableCapture(key, choices());
+			native.queue = [
+				await seal('pay', payload(BANK_SMS)),
+				await sealItem(
+					native.publicKey,
+					native.keyId,
+					{
+						kind: 'note',
+						note: 'Lunch with Ravi',
+						forReceivedAt: RECEIVED,
+						receivedAt: RECEIVED + 30_000
+					},
+					'note-1'
+				)
+			];
+
+			const result = await drainCapturedTransactions(key);
+
+			expect(result?.notesAttached).toBe(1);
+			expect(native.queue).toEqual([]);
+			const [tx] = await TransactionRepository.listUnreviewed(key);
+			expect(tx.notes).toBe('Lunch with Ravi');
+		});
+
+		it('adds a later note to an entry that was already confirmed', async () => {
+			await enableCapture(key, choices());
+			native.queue = [await seal('pay', payload(BANK_SMS))];
+			await drainCapturedTransactions(key);
+			const [tx] = await TransactionRepository.listUnreviewed(key);
+			await TransactionRepository.update(key, tx.id, { reviewStatus: 'confirmed', notes: 'Food' });
+
+			native.queue = [
+				await sealItem(
+					native.publicKey,
+					native.keyId,
+					{
+						kind: 'note',
+						note: 'team lunch',
+						forReceivedAt: RECEIVED,
+						receivedAt: RECEIVED + 60_000
+					},
+					'note-2'
+				)
+			];
+			const result = await drainCapturedTransactions(key);
+
+			expect(result?.notesAttached).toBe(1);
+			expect((await TransactionRepository.getById(key, tx.id))?.notes).toBe('Food · team lunch');
+		});
+
+		it('keeps a fresh note whose payment is not filed yet, and lets an old one go', async () => {
+			await enableCapture(key, choices());
+			const now = Date.now();
+			native.queue = [
+				await sealItem(
+					native.publicKey,
+					native.keyId,
+					{ kind: 'note', note: 'fresh', forReceivedAt: now - 60_000, receivedAt: now },
+					'note-fresh'
+				),
+				await sealItem(
+					native.publicKey,
+					native.keyId,
+					{ kind: 'note', note: 'stale', forReceivedAt: RECEIVED, receivedAt: RECEIVED },
+					'note-stale'
+				)
+			];
+
+			const result = await drainCapturedTransactions(key);
+
+			expect(result?.notesAttached).toBe(0);
+			expect(native.queue.map((item) => item.id)).toEqual(['note-fresh']);
+		});
+
 		it('discards items sealed to an old key or damaged, counting them rather than blocking the queue', async () => {
 			const settings = await enableCapture(key, choices());
 			const stranger = await createSealingKey(key);

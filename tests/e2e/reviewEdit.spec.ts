@@ -67,3 +67,35 @@ test('an entry in Review can be edited in place, stays in the queue, and can the
 	await goTo(page, 'Transactions', 'Transactions');
 	await expect(page.getByText('Cafe Nero')).toBeVisible();
 });
+
+test('what a payment was for can be typed on its Review card and stays with it once confirmed', async ({
+	page
+}) => {
+	await onboard(page, '818185');
+
+	await goTo(page, 'Accounts', 'Accounts');
+	await page.getByRole('button', { name: 'Add account' }).click();
+	const accountDialog = page.getByRole('dialog');
+	await accountDialog.getByLabel('Name').fill('Checking');
+	await accountDialog.getByLabel('Opening balance').fill('1000');
+	await accountDialog.getByRole('button', { name: 'Add account' }).click();
+	await expect(accountDialog).not.toBeVisible();
+
+	await goTo(page, 'Paste messages', 'Paste messages');
+	await page
+		.getByLabel('Paste a payment notification')
+		.fill('Rs.250.00 debited from A/c XX1234 to Coffee Shop Ref No 999');
+	await page.getByRole('button', { name: 'Parse' }).click();
+	await page.getByLabel('Account').click();
+	await page.getByRole('option', { name: 'Checking', exact: true }).click();
+	await page.getByRole('button', { name: 'Add to review queue' }).click();
+	await expect(page.getByRole('heading', { name: 'Review Queue' })).toBeVisible();
+
+	await page.getByLabel('What was this for?').fill('Coffee with Ravi');
+	// Straight to Confirm: the note must be saved even though the field never lost focus first.
+	await page.getByRole('button', { name: 'Confirm transaction' }).click();
+	await expect(page.getByText('Nothing to review.')).toBeVisible();
+
+	await goTo(page, 'Transactions', 'Transactions');
+	await expect(page.getByText('Coffee with Ravi')).toBeVisible();
+});

@@ -69,6 +69,12 @@
             </intent-filter>
         </receiver>
 
+        <!-- Receives the "What was it for?" reply typed into MyFin's own alert; see
+             capture/CaptureNoteReceiver.java. -->
+        <receiver
+            android:name=".capture.CaptureNoteReceiver"
+            android:exported="false" />
+
         <!-- Reads notifications from payment and banking apps once the user switches on
              "Notification access" for MyFin in Android settings; see
              capture/NotificationCaptureService.java. -->

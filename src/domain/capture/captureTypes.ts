@@ -63,3 +63,14 @@ export interface ParsedCapture {
 	/** The direction was assumed (no debit/credit verb) because the message is about a credit card. */
 	directionGuessed: boolean;
 }
+
+/** "What was it for?" typed into MyFin's Android alert right after a payment, sealed and queued
+ *  next to the captured messages. */
+export interface CaptureNotePayload {
+	kind: 'note';
+	note: string;
+	/** `receivedAt` of the captured message the note is about. */
+	forReceivedAt: EpochMillis;
+	/** When the note was written. */
+	receivedAt: EpochMillis;
+}

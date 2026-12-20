@@ -25,6 +25,9 @@ final class CaptureIntake {
         void onCaptured(int pending);
     }
 
+    /** Prefix of a queued note's id, so the queue can tell notes from captured messages. */
+    static final String NOTE_ID_PREFIX = "note-";
+
     /** The same text from the same place inside this window is one message, not two. */
     private static final long DEBOUNCE_MS = 60_000L;
 
@@ -65,7 +68,32 @@ final class CaptureIntake {
         int pending = queue.count();
         Listener current = listener;
         if (current != null) current.onCaptured(pending);
-        CaptureNotifier.notifyPending(context, pending);
+        CaptureNotifier.notifyPending(context, pending, receivedAt);
+        return true;
+    }
+
+    /**
+     * Seals and queues the user's note about the payment captured at {@code forReceivedAt}. Sealed
+     * like a message, because what a payment was for is as private as the payment.
+     */
+    static boolean captureNote(Context context, String note, long forReceivedAt) {
+        CaptureQueue queue = CaptureQueue.get(context);
+        if (!queue.hasKey()) return false;
+        long now = System.currentTimeMillis();
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("kind", "note");
+            payload.put("note", note);
+            payload.put("forReceivedAt", forReceivedAt);
+            payload.put("receivedAt", now);
+
+            String id = NOTE_ID_PREFIX + UUID.randomUUID();
+            queue.add(now, id, seal(queue, payload.toString(), id).toString());
+        } catch (JSONException | GeneralSecurityException | RuntimeException e) {
+            return false;
+        }
+        Listener current = listener;
+        if (current != null) current.onCaptured(queue.count());
         return true;
     }
 

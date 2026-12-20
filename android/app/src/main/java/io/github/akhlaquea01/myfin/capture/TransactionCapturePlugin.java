@@ -144,7 +144,7 @@ public class TransactionCapturePlugin extends Plugin {
 
             JSObject result = new JSObject();
             result.put("items", items);
-            result.put("remaining", Math.max(0, queue.count() - json.size()));
+            result.put("remaining", Math.max(0, queue.total() - json.size()));
             result.put("dropped", queue.dropped());
             queue.resetDropped();
             call.resolve(result);
@@ -166,7 +166,7 @@ public class TransactionCapturePlugin extends Plugin {
             CaptureQueue queue = CaptureQueue.get(getContext());
             JSObject result = new JSObject();
             result.put("removed", queue.remove(wanted));
-            result.put("remaining", queue.count());
+            result.put("remaining", queue.total());
             call.resolve(result);
         } catch (JSONException e) {
             call.reject("ids must be strings.", "invalid");

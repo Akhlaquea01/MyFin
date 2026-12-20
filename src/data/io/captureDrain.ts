@@ -14,7 +14,8 @@ import {
 	type IngestMessage,
 	type IngestReport
 } from './captureIngestService';
-import type { CapturePayload } from '../../domain/capture/captureTypes';
+import { attachCaptureNotes, type QueuedNote } from './captureNoteService';
+import type { CaptureNotePayload, CapturePayload } from '../../domain/capture/captureTypes';
 import type { CaptureSettings } from '../../domain/entities';
 
 /** Fired on `window` when entries were added to Review behind the page's back. */
@@ -30,6 +31,8 @@ export interface DrainResult {
 	undecryptable: number;
 	/** Messages still queued when the run stopped. */
 	remaining: number;
+	/** "What was it for?" notes from the Android alert put on their entries. */
+	notesAttached: number;
 }
 
 function isCapturePayload(value: unknown): value is CapturePayload {
@@ -41,6 +44,17 @@ function isCapturePayload(value: unknown): value is CapturePayload {
 		typeof v.body === 'string' &&
 		typeof v.receivedAt === 'number' &&
 		(v.title === undefined || v.title === null || typeof v.title === 'string')
+	);
+}
+
+function isCaptureNotePayload(value: unknown): value is CaptureNotePayload {
+	if (typeof value !== 'object' || value === null) return false;
+	const v = value as Record<string, unknown>;
+	return (
+		v.kind === 'note' &&
+		typeof v.note === 'string' &&
+		typeof v.forReceivedAt === 'number' &&
+		typeof v.receivedAt === 'number'
 	);
 }
 
@@ -113,6 +127,7 @@ async function run(key: CryptoKey): Promise<DrainResult | null> {
 	let undecryptable = 0;
 	let remaining = 0;
 	let dropped = 0;
+	let notesAttached = 0;
 
 	for (let round = 0; round < MAX_ROUNDS; round++) {
 		const drained = await TransactionCapture.drainQueue(BATCH_SIZE);
@@ -121,13 +136,15 @@ async function run(key: CryptoKey): Promise<DrainResult | null> {
 		if (drained.items.length === 0) break;
 
 		const opened: IngestMessage[] = [];
+		const notes: QueuedNote[] = [];
 		const finished: string[] = [];
 		for (const item of drained.items) {
 			try {
 				if (item.kid !== settings.sealing.keyId) throw new Error('sealed to another key');
 				const payload = await openSealedItem(privateKey, item);
-				if (!isCapturePayload(payload)) throw new Error('unexpected shape');
-				opened.push({ id: item.id, payload });
+				if (isCaptureNotePayload(payload)) notes.push({ id: item.id, payload });
+				else if (isCapturePayload(payload)) opened.push({ id: item.id, payload });
+				else throw new Error('unexpected shape');
 			} catch {
 				// Nothing can ever open it, so keeping it only blocks the queue.
 				undecryptable += 1;
@@ -141,6 +158,10 @@ async function run(key: CryptoKey): Promise<DrainResult | null> {
 		});
 		merge(total, report);
 		finished.push(...report.ackIds);
+		// After the messages, so a note finds the entry its payment made in this same batch.
+		const noted = await attachCaptureNotes(key, notes);
+		notesAttached += noted.attached;
+		finished.push(...noted.ackIds);
 
 		if (finished.length === 0) {
 			// Nothing moved: do not spin on the same items. None of this batch was acknowledged, so
@@ -172,7 +193,7 @@ async function run(key: CryptoKey): Promise<DrainResult | null> {
 			}
 		});
 	}
-	return { report: total, undecryptable, remaining };
+	return { report: total, undecryptable, remaining, notesAttached };
 }
 
 function merge(into: IngestReport, from: IngestReport): void {

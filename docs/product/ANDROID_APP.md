@@ -84,6 +84,9 @@ only exists in the APK).
    message under **Original message**, and **Edit** if the amount, account, merchant or date need
    fixing. One payment seen as both an SMS and an app notification becomes one entry. Entries on a
    guessed account say **Account not matched — check**.
+4. To remember what a payment was for, reply to MyFin's alert straight after paying: **What was it
+   for?** (for example "Lunch with Ravi"). The note becomes the entry's title in Review. The alert
+   only names the payment's time, never the amount or payee.
 
 **What is and is not read.** Only SMS that look like completed money movements are kept; one-time
 codes, offers, balance alerts, failed payments and bill reminders are discarded without being stored. A
