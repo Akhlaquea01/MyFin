@@ -33,6 +33,8 @@ export interface DrainResult {
 	remaining: number;
 	/** "What was it for?" notes from the Android alert put on their entries. */
 	notesAttached: number;
+	/** Notes whose entry never turned up, listed in Alerts instead. */
+	notesUnmatched: number;
 }
 
 function isCapturePayload(value: unknown): value is CapturePayload {
@@ -128,6 +130,9 @@ async function run(key: CryptoKey): Promise<DrainResult | null> {
 	let remaining = 0;
 	let dropped = 0;
 	let notesAttached = 0;
+	let notesUnmatched = 0;
+	// Notes still waiting for their entry stay queued, so the native count includes them.
+	let notesWaiting = 0;
 
 	for (let round = 0; round < MAX_ROUNDS; round++) {
 		const drained = await TransactionCapture.drainQueue(BATCH_SIZE);
@@ -161,6 +166,8 @@ async function run(key: CryptoKey): Promise<DrainResult | null> {
 		// After the messages, so a note finds the entry its payment made in this same batch.
 		const noted = await attachCaptureNotes(key, notes);
 		notesAttached += noted.attached;
+		notesUnmatched += noted.unmatched;
+		notesWaiting = noted.waiting;
 		finished.push(...noted.ackIds);
 
 		if (finished.length === 0) {
@@ -174,7 +181,8 @@ async function run(key: CryptoKey): Promise<DrainResult | null> {
 		if (remaining === 0) break;
 	}
 
-	if (remaining === 0) await TransactionCapture.cancelAlert().catch(() => {});
+	// A waiting note is not something to review, so it must not hold the "to review" alert open.
+	if (remaining - notesWaiting <= 0) await TransactionCapture.cancelAlert().catch(() => {});
 
 	// Re-read: the settings page may have saved something while this was running.
 	const latest = (await UserProfileRepository.get())?.capture;
@@ -193,7 +201,7 @@ async function run(key: CryptoKey): Promise<DrainResult | null> {
 			}
 		});
 	}
-	return { report: total, undecryptable, remaining, notesAttached };
+	return { report: total, undecryptable, remaining, notesAttached, notesUnmatched };
 }
 
 function merge(into: IngestReport, from: IngestReport): void {

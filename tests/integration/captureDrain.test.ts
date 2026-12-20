@@ -68,6 +68,7 @@ import {
 	randomSaltBase64
 } from '../../src/data/crypto/cryptoService';
 import { UnreadableCaptureRepository } from '../../src/data/dexie/unreadableCaptureRepository';
+import { NotificationInboxRepository } from '../../src/data/dexie/notificationInboxRepository';
 import { drainCapturedTransactions } from '../../src/data/io/captureDrain';
 import { CaptureSetupError, disableCapture, enableCapture } from '../../src/data/io/captureSetup';
 import type { CapturePayload } from '../../src/domain/capture/captureTypes';
@@ -274,7 +275,16 @@ describe('capture setup and drain', () => {
 			const result = await drainCapturedTransactions(key);
 
 			expect(result?.notesAttached).toBe(0);
+			expect(result?.notesUnmatched).toBe(1);
 			expect(native.queue.map((item) => item.id)).toEqual(['note-fresh']);
+			// The waiting note is nothing to review, so it does not hold the alert open.
+			expect(native.cancelAlerts).toBe(1);
+			// The old note's text is kept in Alerts rather than thrown away.
+			const alerts = await NotificationInboxRepository.list(key);
+			expect(alerts).toHaveLength(1);
+			expect(alerts[0]).toMatchObject({ kind: 'captureNote', route: '/transactions' });
+			expect(alerts[0].body).toContain('"stale"');
+			expect(alerts[0].dedupeKey).toBe('capture-note:note-stale');
 		});
 
 		it('discards items sealed to an old key or damaged, counting them rather than blocking the queue', async () => {

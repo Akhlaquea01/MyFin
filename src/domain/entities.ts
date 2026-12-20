@@ -404,8 +404,9 @@ export interface NotifiedItem extends Timestamped {
 	key: string;
 }
 
-/** What kind of reminder an inbox entry is — mirrors `NotificationCandidateKind`. */
-export type InboxNotificationKind = 'recurring' | 'budget' | 'personLoan';
+/** What kind of reminder an inbox entry is — mirrors `NotificationCandidateKind`, plus
+ *  `captureNote`: a "What was it for?" note whose payment never turned up. */
+export type InboxNotificationKind = 'recurring' | 'budget' | 'personLoan' | 'captureNote';
 
 /**
  * A reminder kept in the in-app Alerts list. The OS notification is fleeting (and absent entirely

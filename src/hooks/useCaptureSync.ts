@@ -10,6 +10,7 @@ import {
 	isTransactionCaptureAvailable
 } from '../lib/native/transactionCapture';
 import { subscribeAppActive } from '../lib/native/appState';
+import { announceAlertsChanged } from '../lib/alertsEvent';
 
 function announce(result: DrainResult): void {
 	const { created, paired, noAccount } = result.report;
@@ -33,6 +34,7 @@ function announce(result: DrainResult): void {
 			}
 		);
 	}
+	if (result.notesUnmatched > 0) announceAlertsChanged();
 	// A note from the alert changes an entry's title, so an open Review page must reload too.
 	if (created === 0 && paired === 0 && result.notesAttached === 0) return;
 	if (created > 0) {
