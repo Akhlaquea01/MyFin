@@ -93,9 +93,9 @@ throughout) all held up under review and under the new randomized ledger test.
    10,000 ledger rows takes 343 ms (50 ms with a date range, which uses the index); the list is already
    virtualized. Desktop-class timings: a low-end phone will be several times slower, but each cost is bounded
    and starts from something the user asked for. A Worker is not warranted without real-device numbers.
-4. **Low — `recalculateAccountBalance` is read-modify-write and not serialised per account.** A stale
-   write is theoretically possible if two saves interleave on real IndexedDB (not reproducible against
-   `fake-indexeddb`, even with staggered concurrent saves). _Check my data → Rebuild balances_ repairs it.
+4. ~~**Low — `recalculateAccountBalance` is read-modify-write and not serialised per account.**~~
+   Fixed 2026-12-20: runs are queued per account, so one that read before another save cannot write
+   last (`tests/integration/balanceRecalcRace.test.ts` reproduces the stale write).
 5. **Low — Goal projection** divides saved amount by the span _between_ first and last contribution, so two
    contributions a month apart project double the real pace. It is the documented spec (research.md §1) and
    is pinned by tests, so it was left alone.
