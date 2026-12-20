@@ -30,7 +30,23 @@ import type { Transaction } from '../../domain/entities';
  * O(n) recalculation on every edit. Revisit only if profiling ever shows this is a real
  * bottleneck (no Success Criteria requires fast writes, only fast search — SC-008).
  */
-export async function recalculateAccountBalance(key: CryptoKey, accountId: string): Promise<void> {
+const balanceQueue = new Map<string, Promise<void>>();
+
+export function recalculateAccountBalance(key: CryptoKey, accountId: string): Promise<void> {
+	// One at a time per account: two interleaved read-sum-write runs (auto-capture filing while
+	// the user saves) could let the one that read first write last, leaving a stale balance.
+	const previous = balanceQueue.get(accountId) ?? Promise.resolve();
+	const run = previous.catch(() => {}).then(() => writeAccountBalance(key, accountId));
+	balanceQueue.set(accountId, run);
+	void run
+		.finally(() => {
+			if (balanceQueue.get(accountId) === run) balanceQueue.delete(accountId);
+		})
+		.catch(() => {});
+	return run;
+}
+
+async function writeAccountBalance(key: CryptoKey, accountId: string): Promise<void> {
 	const account = await AccountRepository.getById(key, accountId);
 	if (!account) return;
 	const transactions = await TransactionRepository.search(key, { accountId });
