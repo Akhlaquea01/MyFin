@@ -52,12 +52,19 @@ jobs:
       - name: Unit and integration tests
         run: npx vitest --run
 
+      - name: Build and check the bundle size
+        run: npm run build && node scripts/checkBundleSize.mjs
+
   e2e:
-    name: End-to-end tests
+    name: End-to-end tests (${{ matrix.shard }}/3)
     runs-on: ubuntu-24.04
-    # The suite runs with one worker (playwright.config.ts) and builds the app first: about ten minutes
-    # on a developer machine, so allow a slower runner.
-    timeout-minutes: 45
+    # Each spec needs a machine to itself (one worker, see playwright.config.ts), so the suite is split
+    # across jobs instead of workers.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    timeout-minutes: 25
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -81,7 +88,7 @@ jobs:
       # passes on a retry is reported as flaky rather than failing the run; the retry also records a
       # trace.
       - name: Run Playwright
-        run: npx playwright test --retries=2 --trace=on-first-retry --reporter=list,html
+        run: npx playwright test --shard=${{ matrix.shard }}/3 --retries=2 --trace=on-first-retry --reporter=list,html
         env:
           CI: 'true'
           PLAYWRIGHT_HTML_OPEN: never
@@ -90,7 +97,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
