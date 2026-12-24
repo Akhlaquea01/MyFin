@@ -65,7 +65,7 @@ export function utf8ToBase64(text: string): string {
 	return btoa(binary);
 }
 
-/** Creates `filename` in the chosen folder holding `text`. Rejects if it could not be written completely. */
+/** Creates `filename` in the chosen folder holding `text`. Rejects unless the saved file reads back the same. */
 export function writeNativeBackupFile(
 	folder: NativeBackupFolder,
 	filename: string,

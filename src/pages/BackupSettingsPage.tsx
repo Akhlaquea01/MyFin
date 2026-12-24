@@ -44,7 +44,10 @@ import {
 	configureAutoBackup
 } from '../data/io/autoBackupService';
 import { AutoBackupSettingsRepository } from '../data/dexie/autoBackupSettingsRepository';
-import type { AutoBackupSettings as ScheduledBackupSettings } from '../domain/entities';
+import type {
+	AutoBackupSettings as ScheduledBackupSettings,
+	BackupFailureReason
+} from '../domain/entities';
 import { enableBackupReminder, syncBackupReminder } from '../data/io/backupReminderService';
 import { isNativeApp } from '../lib/native/platform';
 import { isFolderPickCancelled } from '../lib/native/nativeBackupFolder';
@@ -76,6 +79,15 @@ interface PendingRestore {
 	currentCount: number;
 	createdAt: string;
 }
+
+const BACKUP_FAILURE_ADVICE: Record<BackupFailureReason, string> = {
+	permission: 'MyFin may no longer write to the chosen folder. Choose the folder again.',
+	'no-space': 'There was not enough free space. Free some up.',
+	'verify-failed':
+		'The saved file did not match your data when it was read back, so it was not kept. Try another folder if this repeats.',
+	'write-failed':
+		'The file could not be saved. Check that the folder still exists, or choose a new one.'
+};
 
 function formatBackupDate(iso: string): string {
 	const date = new Date(iso);
@@ -455,8 +467,8 @@ export function BackupSettingsPage() {
 									<ShieldAlert />
 									<AlertTitle>Last automatic backup failed</AlertTitle>
 									<AlertDescription>
-										Check that this app still has permission to write to the chosen folder, or
-										choose a new one.
+										{BACKUP_FAILURE_ADVICE[scheduled.lastBackupFailure ?? 'write-failed']} MyFin
+										tries again the next time you unlock with your PIN.
 									</AlertDescription>
 								</Alert>
 							)}

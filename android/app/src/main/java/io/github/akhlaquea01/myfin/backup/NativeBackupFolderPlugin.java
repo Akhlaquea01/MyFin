@@ -7,6 +7,8 @@ import android.content.UriPermission;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.DocumentsContract;
+import android.system.ErrnoException;
+import android.system.OsConstants;
 import android.util.Base64;
 
 import androidx.activity.result.ActivityResult;
@@ -19,9 +21,12 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -88,9 +93,10 @@ public class NativeBackupFolderPlugin extends Plugin {
     }
 
     /**
-     * Creates {@code filename} in the chosen folder holding the given base64 bytes. A file that
-     * could not be written completely is deleted again, so a half-written backup never sits in
-     * the folder looking like a good one.
+     * Creates {@code filename} in the chosen folder holding the given base64 bytes, then reads
+     * it back. A file that does not hold exactly those bytes is deleted again, so a damaged backup
+     * never sits in the folder looking like a good one. Rejects with code "permission", "no-space",
+     * "verify-failed" or "write-failed".
      */
     @PluginMethod
     public void writeFile(PluginCall call) {
@@ -111,7 +117,7 @@ public class NativeBackupFolderPlugin extends Plugin {
                 write(Uri.parse(uri), filename, base64);
                 call.resolve();
             } catch (IOException | RuntimeException e) {
-                call.reject("Could not write the backup file.", "write-failed", e);
+                call.reject("Could not write the backup file.", writeFailureCode(e), e);
             }
         });
     }
@@ -196,7 +202,7 @@ public class NativeBackupFolderPlugin extends Plugin {
 
     private void write(Uri tree, String filename, String base64) throws IOException {
         ContentResolver resolver = getContext().getContentResolver();
-        if (!hasWriteAccess(resolver, tree)) throw new IOException("Access to the folder was removed.");
+        if (!hasWriteAccess(resolver, tree)) throw new SecurityException("Access to the folder was removed.");
 
         byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
         Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
@@ -204,10 +210,14 @@ public class NativeBackupFolderPlugin extends Plugin {
         if (file == null) throw new IOException("The folder would not accept a new file.");
 
         boolean complete = false;
-        try (OutputStream out = resolver.openOutputStream(file, "wt")) {
-            if (out == null) throw new IOException("The new file could not be opened.");
-            out.write(bytes);
-            out.flush();
+        try {
+            try (OutputStream out = resolver.openOutputStream(file, "wt")) {
+                if (out == null) throw new IOException("The new file could not be opened.");
+                out.write(bytes);
+                out.flush();
+            }
+            // By its own address, not its name: Android renames a second file of the same day.
+            verify(resolver, file, bytes);
             complete = true;
         } finally {
             if (!complete) {
@@ -218,6 +228,38 @@ public class NativeBackupFolderPlugin extends Plugin {
                 }
             }
         }
+    }
+
+    private static void verify(ContentResolver resolver, Uri file, byte[] expected) throws VerifyException {
+        ByteArrayOutputStream saved = new ByteArrayOutputStream(expected.length);
+        try (InputStream in = resolver.openInputStream(file)) {
+            if (in == null) throw new IOException("The saved file could not be opened.");
+            byte[] buffer = new byte[64 * 1024];
+            int read;
+            while ((read = in.read(buffer)) != -1) saved.write(buffer, 0, read);
+        } catch (IOException | RuntimeException e) {
+            throw new VerifyException("The saved file could not be read back.", e);
+        }
+        if (!Arrays.equals(saved.toByteArray(), expected)) {
+            throw new VerifyException("The saved file differs from the backup.", null);
+        }
+    }
+
+    private static final class VerifyException extends IOException {
+        VerifyException(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
+
+    private static String writeFailureCode(Exception error) {
+        if (error instanceof VerifyException) return "verify-failed";
+        if (error instanceof SecurityException) return "permission";
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ErrnoException && ((ErrnoException) cause).errno == OsConstants.ENOSPC) {
+                return "no-space";
+            }
+        }
+        return "write-failed";
     }
 
     private static boolean hasWriteAccess(ContentResolver resolver, Uri tree) {

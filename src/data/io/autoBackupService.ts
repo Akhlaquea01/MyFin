@@ -1,6 +1,6 @@
 import { AutoBackupSettingsRepository } from '../dexie/autoBackupSettingsRepository';
-import { createBackup } from './backupService';
-import type { UserProfile } from '../../domain/entities';
+import { createBackup, validateAndDecryptBackup, type BackupFile } from './backupService';
+import type { BackupFailureReason, UserProfile } from '../../domain/entities';
 import {
 	deleteNativeBackupFile,
 	isNativeBackupFolderAvailable,
@@ -68,6 +68,46 @@ export async function configureAutoBackup(settings: {
 	await AutoBackupSettingsRepository.update(changes);
 }
 
+class BackupRunError extends Error {
+	readonly code: BackupFailureReason;
+	constructor(code: BackupFailureReason, message: string) {
+		super(message);
+		this.code = code;
+	}
+}
+
+const FAILURE_BY_CODE: Partial<Record<string, BackupFailureReason>> = {
+	permission: 'permission',
+	'no-space': 'no-space',
+	'verify-failed': 'verify-failed',
+	// The browser's own names for the same things.
+	NotAllowedError: 'permission',
+	QuotaExceededError: 'no-space'
+};
+
+function failureReason(err: unknown): BackupFailureReason {
+	const { code, name } = (err ?? {}) as { code?: unknown; name?: unknown };
+	return FAILURE_BY_CODE[String(code)] ?? FAILURE_BY_CODE[String(name)] ?? 'write-failed';
+}
+
+/**
+ * The text of a new backup, known to open with this PIN. Whether the folder kept it intact is
+ * checked separately, by comparing the saved file with this text.
+ */
+async function createCheckedBackup(
+	key: CryptoKey,
+	profile: UserProfile,
+	pin: string
+): Promise<string> {
+	const text = JSON.stringify(await createBackup(key, profile.encryptionSalt, pin));
+	try {
+		await validateAndDecryptBackup(JSON.parse(text) as BackupFile, pin);
+	} catch {
+		throw new BackupRunError('verify-failed', 'The new backup could not be opened.');
+	}
+	return text;
+}
+
 function backupFilename(now: Date): string {
 	return `myfin-auto-backup-${todayLocalISO(now)}.json`;
 }
@@ -86,6 +126,14 @@ async function pruneOldBackups(
 		for (const name of selectBackupsToDelete(await list(), [justWritten])) await remove(name);
 	} catch {
 		// Leave whatever could not be removed for the next run.
+	}
+}
+
+async function holdsText(fileHandle: FileSystemFileHandle, text: string): Promise<boolean> {
+	try {
+		return (await (await fileHandle.getFile()).text()) === text;
+	} catch {
+		return false;
 	}
 }
 
@@ -131,11 +179,12 @@ export async function maybeRunScheduledBackup(
 		const granted =
 			existing === 'granted' ||
 			(await handle.requestPermission({ mode: 'readwrite' })) === 'granted';
-		if (!granted) throw new Error('Folder access permission was not granted.');
+		if (!granted)
+			throw new BackupRunError('permission', 'Folder access permission was not granted.');
 
 		// Same, unmodified encrypted payload the manual export flow already produces (FR-027) —
 		// this module never constructs its own serialization of financial data.
-		const backup = await createBackup(key, profile.encryptionSalt, pin);
+		const text = await createCheckedBackup(key, profile, pin);
 
 		const now = new Date();
 		const filename = backupFilename(now);
@@ -144,22 +193,31 @@ export async function maybeRunScheduledBackup(
 		// close() — a failure mid-write never leaves a corrupted file visible under the final
 		// filename (Constitution Principle VI).
 		const writable = await fileHandle.createWritable();
-		await writable.write(JSON.stringify(backup));
+		await writable.write(text);
 		await writable.close();
+		if (!(await holdsText(fileHandle, text))) {
+			// Left in place it would look like a good backup, and count as one when trimming.
+			await handle.removeEntry(filename).catch(() => undefined);
+			throw new BackupRunError('verify-failed', 'The saved backup does not match.');
+		}
 
 		await AutoBackupSettingsRepository.update({
 			lastBackupAt: now.toISOString(),
-			lastBackupStatus: 'success'
+			lastBackupStatus: 'success',
+			lastBackupFailure: undefined
 		});
 		await pruneOldBackups(
 			filename,
 			() => listDirectory(handle),
 			(name) => handle.removeEntry(name)
 		);
-	} catch {
+	} catch (err) {
 		// Never touches existing data or any previously-written backup file — only records the
 		// failure so BackupSettingsPage can surface it (FR-030).
-		await AutoBackupSettingsRepository.update({ lastBackupStatus: 'failed' });
+		await AutoBackupSettingsRepository.update({
+			lastBackupStatus: 'failed',
+			lastBackupFailure: failureReason(err)
+		});
 	}
 }
 
@@ -175,15 +233,19 @@ async function runNativeBackup(
 	profile: UserProfile
 ): Promise<void> {
 	if (!(await nativeBackupFolderHasAccess(folder.uri))) {
-		throw new Error('Android no longer lets MyFin write to the backup folder.');
+		throw new BackupRunError(
+			'permission',
+			'Android no longer lets MyFin write to the backup folder.'
+		);
 	}
-	const backup = await createBackup(key, profile.encryptionSalt, pin);
+	const text = await createCheckedBackup(key, profile, pin);
 	const now = new Date();
 	const filename = backupFilename(now);
-	await writeNativeBackupFile(folder, filename, JSON.stringify(backup));
+	await writeNativeBackupFile(folder, filename, text);
 	await AutoBackupSettingsRepository.update({
 		lastBackupAt: now.toISOString(),
-		lastBackupStatus: 'success'
+		lastBackupStatus: 'success',
+		lastBackupFailure: undefined
 	});
 	await pruneOldBackups(
 		filename,

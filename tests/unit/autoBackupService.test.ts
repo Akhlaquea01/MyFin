@@ -4,7 +4,7 @@ const nativeFolder = vi.hoisted(() => ({
 	available: false,
 	hasAccess: true,
 	written: [] as { folder: unknown; filename: string; text: string }[],
-	failWrite: false,
+	failWrite: false as false | string,
 	existing: [] as string[],
 	deleted: [] as string[],
 	failList: false
@@ -15,7 +15,9 @@ vi.mock('../../src/lib/native/nativeBackupFolder', () => ({
 	pickNativeBackupFolder: async () => ({ uri: 'content://tree/backups', name: 'Backups' }),
 	isFolderPickCancelled: () => false,
 	writeNativeBackupFile: async (folder: unknown, filename: string, text: string) => {
-		if (nativeFolder.failWrite) throw new Error('write-failed');
+		if (nativeFolder.failWrite) {
+			throw Object.assign(new Error('failed'), { code: nativeFolder.failWrite });
+		}
 		nativeFolder.written.push({ folder, filename, text });
 		nativeFolder.existing.push(filename);
 	},
@@ -40,11 +42,17 @@ function makeMockDirectoryHandle(opts: {
 	queryPermission?: 'granted' | 'prompt' | 'denied';
 	requestPermission?: 'granted' | 'prompt' | 'denied';
 	existing?: string[];
+	/** What the folder kept, when that is not what was written. */
+	saved?: string;
 }) {
 	const write = vi.fn();
 	const close = vi.fn();
 	const createWritable = vi.fn().mockResolvedValue({ write, close });
-	const getFileHandle = vi.fn().mockResolvedValue({ createWritable });
+	const getFileHandle = vi.fn().mockResolvedValue({
+		createWritable,
+		getFile: async () =>
+			new File([opts.saved ?? (write.mock.calls[0]?.[0] as string)], 'backup.json')
+	});
 	const removeEntry = vi.fn().mockResolvedValue(undefined);
 	return {
 		handle: {
@@ -203,7 +211,56 @@ describe('Auto backup service', () => {
 
 		expect(getFileHandle).not.toHaveBeenCalled();
 		expect(write).not.toHaveBeenCalled();
-		expect(getCurrent().lastBackupStatus).toBe('failed');
+		expect(getCurrent()).toMatchObject({
+			lastBackupStatus: 'failed',
+			lastBackupFailure: 'permission'
+		});
+	});
+
+	it('does not trust, keep or trim after a backup that reads back damaged', async () => {
+		const old = Array.from(
+			{ length: 12 },
+			(_, i) => `myfin-auto-backup-2026-01-${String(i + 1).padStart(2, '0')}.json`
+		);
+		const { handle, removeEntry, getFileHandle } = makeMockDirectoryHandle({
+			existing: old,
+			saved: '{"container":"personal-fin'
+		});
+		const { getCurrent } = stubSettings({
+			id: 'local-user',
+			enabled: true,
+			intervalDays: 1,
+			directoryHandle: handle
+		});
+
+		await maybeRunScheduledBackup(pin, key, profile);
+
+		expect(getCurrent()).toMatchObject({
+			lastBackupStatus: 'failed',
+			lastBackupFailure: 'verify-failed'
+		});
+		expect(getCurrent().lastBackupAt).toBeUndefined();
+		// Only the damaged file goes; none of the older backups do.
+		expect(removeEntry.mock.calls).toEqual([[getFileHandle.mock.calls[0][0]]]);
+	});
+
+	it('records a full disk as such, and forgets the reason after a success', async () => {
+		const { handle, write } = makeMockDirectoryHandle({});
+		write.mockRejectedValueOnce(new DOMException('full', 'QuotaExceededError'));
+		const { getCurrent } = stubSettings({
+			id: 'local-user',
+			enabled: true,
+			intervalDays: 1,
+			directoryHandle: handle
+		});
+
+		await maybeRunScheduledBackup(pin, key, profile);
+		expect(getCurrent().lastBackupFailure).toBe('no-space');
+
+		write.mockClear();
+		await maybeRunScheduledBackup(pin, key, profile);
+		expect(getCurrent().lastBackupStatus).toBe('success');
+		expect(getCurrent().lastBackupFailure).toBeUndefined();
 	});
 
 	it('removes automatic backups beyond the newest ten after a successful run, and nothing else', async () => {
@@ -332,21 +389,32 @@ describe('Auto backup service — Android folder', () => {
 		await maybeRunScheduledBackup(pin, key, profile);
 
 		expect(nativeFolder.written).toHaveLength(0);
-		expect(updateSpy).toHaveBeenCalledWith({ lastBackupStatus: 'failed' });
+		expect(updateSpy).toHaveBeenCalledWith({
+			lastBackupStatus: 'failed',
+			lastBackupFailure: 'permission'
+		});
 	});
 
-	it('records a failure when the write itself fails', async () => {
+	it.each([
+		['write-failed', 'write-failed'],
+		['verify-failed', 'verify-failed'],
+		['no-space', 'no-space'],
+		['something-new', 'write-failed']
+	])('records why the write itself failed (%s)', async (code, reason) => {
 		const { updateSpy } = stubSettings({
 			id: 'local-user',
 			enabled: true,
 			intervalDays: 7,
 			nativeFolder: folder
 		});
-		nativeFolder.failWrite = true;
+		nativeFolder.failWrite = code;
 
 		await maybeRunScheduledBackup(pin, key, profile);
 
-		expect(updateSpy).toHaveBeenCalledWith({ lastBackupStatus: 'failed' });
+		expect(updateSpy).toHaveBeenCalledWith({
+			lastBackupStatus: 'failed',
+			lastBackupFailure: reason
+		});
 	});
 
 	it('removes automatic backups beyond the newest ten, leaving other files alone', async () => {
@@ -398,7 +466,9 @@ describe('Auto backup service — Android folder', () => {
 		expect(updateSpy).toHaveBeenCalledWith(
 			expect.objectContaining({ lastBackupStatus: 'success' })
 		);
-		expect(updateSpy).not.toHaveBeenCalledWith({ lastBackupStatus: 'failed' });
+		expect(updateSpy).not.toHaveBeenCalledWith(
+			expect.objectContaining({ lastBackupStatus: 'failed' })
+		);
 	});
 
 	it('does not trim anything when the backup itself failed', async () => {
@@ -406,7 +476,7 @@ describe('Auto backup service — Android folder', () => {
 			{ length: 12 },
 			(_, i) => `myfin-auto-backup-2026-01-${String(i + 1).padStart(2, '0')}.json`
 		);
-		nativeFolder.failWrite = true;
+		nativeFolder.failWrite = 'write-failed';
 		stubSettings({ id: 'local-user', enabled: true, intervalDays: 7, nativeFolder: folder });
 
 		await maybeRunScheduledBackup(pin, key, profile);
