@@ -17,6 +17,11 @@ Cross-language check: `tests/unit/javaSealedFixture.test.ts` opens an item seale
 Java `SealedBox`, so a format disagreement between Android and the web fails in CI instead of on a
 phone.
 
+Released-data check: `tests/integration/installedData.test.ts` opens a database, a backup file and a
+queued message saved by a released version (`tests/fixtures/installedData.json`, demo data). If it
+fails, an update would lose or misread data already on a phone: fix the code or add a migration, never
+regenerate the fixture.
+
 ## Commands
 
 ```bash
@@ -111,11 +116,11 @@ checked by hand on a phone (see [Android app](../product/ANDROID_APP.md#checking
 
 ## Continuous integration
 
-| Workflow           | Trigger                                | Does                                                                                                                                                                                                                                            |
-| :----------------- | :------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml` › `check` | pull request, push to `master`, manual | `npm ci` → `npm run lint` → `npm run check` → `npx vitest --run` (Node 24, Ubuntu)                                                                                                                                                              |
-| `ci.yml` › `e2e`   | same                                   | `npm ci` → `npx playwright install --with-deps chromium` → `npx playwright test --retries=2 --trace=on-first-retry`; uploads `playwright-report/` and `test-results/` for 14 days. A spec that passes on retry is reported as flaky, not failed |
-| `build-apk.yml`    | push to `master`, manual               | Capacitor web build, `cap sync`, Gradle JUnit tests and `assembleDebug`, APK verification, then a GitHub Release                                                                                                                                |
+| Workflow           | Trigger                                | Does                                                                                                                                                                                                                                                                                               |
+| :----------------- | :------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml` › `check` | pull request, push to `master`, manual | `npm ci` → `npm run lint` → `npm run check` → `npx vitest --run` → `npm run build` and `scripts/checkBundleSize.mjs` (Node 24, Ubuntu)                                                                                                                                                             |
+| `ci.yml` › `e2e`   | same                                   | `npm ci` → `npx playwright install --with-deps chromium` → `npx playwright test --retries=2 --trace=on-first-retry`, split over three jobs with `--shard`; each uploads its own `playwright-report/` and `test-results/` for 14 days. A spec that passes on retry is reported as flaky, not failed |
+| `build-apk.yml`    | push to `master`, manual               | Capacitor web build, `cap sync`, Gradle JUnit tests and `assembleDebug`, APK verification, then a GitHub Release                                                                                                                                                                                   |
 
 A pull request should be green before it is merged. Generated reports (`playwright-report/`,
 `test-results/`) are gitignored and never committed.
