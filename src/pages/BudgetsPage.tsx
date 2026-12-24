@@ -240,7 +240,16 @@ export function BudgetsPage() {
 				});
 				if (!confirmed) return;
 			}
-			if (values.periodType !== editTarget.periodType) {
+			if (values.categoryId !== editTarget.categoryId) {
+				const confirmed = await confirm({
+					message:
+						`Moving this budget from ${categoryName(editTarget.categoryId)} to ${categoryName(values.categoryId)} starts its history over: ` +
+						'its earlier periods are cleared, because they were planned for the old category. Continue?',
+					confirmLabel: 'Change category',
+					destructive: true
+				});
+				if (!confirmed) return;
+			} else if (values.periodType !== editTarget.periodType) {
 				const confirmed = await confirm({
 					message:
 						`Switching from ${editTarget.periodType} to ${values.periodType} starts this budget's history over: ` +
