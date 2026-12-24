@@ -24,7 +24,7 @@ import {
 import { runNotificationCheck } from '../../src/domain/notifications/runNotificationCheck';
 import { setAccountArchived } from '../../src/domain/accounts/accountDeletion';
 import { buildDataTemplate, importDataTemplate } from '../../src/data/io/templateService';
-import { checkIntegrity } from '../../src/data/io/integrityService';
+import { checkIntegrity, repairStuckReminders } from '../../src/data/io/integrityService';
 import { TransactionRepository } from '../../src/data/dexie/transactionRepository';
 import {
 	GoalContributionRepository,
@@ -137,6 +137,27 @@ describe('relation fixes', () => {
 
 			const rows = await budgetPerformance(key, '2026-01-01', '2026-12-31');
 			expect(rows.map((r) => [r.periodStart, r.periodEnd])).toEqual([['2026-01-01', '2026-12-31']]);
+		});
+
+		it("drops a budget's old periods when its category changes", async () => {
+			const food = await CategoryRepository.create(key, { name: 'Food' });
+			const travel = await CategoryRepository.create(key, { name: 'Travel' });
+			const budget = await BudgetRepository.create(key, {
+				categoryId: food.id,
+				periodType: 'monthly',
+				amount: 100_000,
+				rolloverEnabled: false,
+				isSinkingFund: false
+			});
+			await ensureCurrentBudgetItem(key, budget, new Date(2026, 7, 10));
+			await ensureCurrentBudgetItem(key, budget, new Date(2026, 8, 10));
+
+			// The edit form always sends the category, so an unchanged one must keep the history.
+			await updateBudget(key, budget.id, { categoryId: food.id, amount: 120_000 });
+			expect(await BudgetItemRepository.listForBudget(key, budget.id)).toHaveLength(2);
+
+			await updateBudget(key, budget.id, { categoryId: travel.id });
+			expect(await BudgetItemRepository.listForBudget(key, budget.id)).toEqual([]);
 		});
 
 		it('keeps the periods when only the amount changes', async () => {
@@ -334,26 +355,38 @@ describe('relation fixes', () => {
 			});
 		});
 
-		it('"Check my data" reports a reminder marked paid that names no entry', async () => {
+		it('"Check my data" reports a reminder marked paid that names no entry, and reopens it', async () => {
 			const bank = await mkBank('Checking');
 			const cat = await CategoryRepository.create(key, { name: 'Rent' });
 			const rule = await rentRule(bank.id, cat.id);
-			await ExpectedEventRepository.create(key, {
-				recurringRuleId: rule.id,
-				expectedDate: iso(2030, 1, 15),
-				status: 'matched',
+			const stuck = { recurringRuleId: rule.id, status: 'matched' as const };
+			const upcoming = await ExpectedEventRepository.create(key, {
+				...stuck,
+				expectedDate: iso(2090, 1, 15),
 				matchedTransactionId: null
+			});
+			const past = await ExpectedEventRepository.create(key, {
+				...stuck,
+				expectedDate: iso(2020, 1, 15),
+				matchedTransactionId: 'deleted-entry'
 			});
 
 			const { issues } = await checkIntegrity(key);
+			expect(issues).toHaveLength(2);
+			expect(issues).toEqual(
+				expect.arrayContaining([
+					{ kind: 'stuck-reminder', eventId: upcoming.id },
+					{ kind: 'stuck-reminder', eventId: past.id }
+				])
+			);
 
-			expect(issues).toEqual([
-				{
-					kind: 'dangling-reference',
-					owner: 'A recurring-payment reminder marked as paid',
-					missing: 'the entry that paid it'
-				}
-			]);
+			expect(await repairStuckReminders(key)).toBe(2);
+
+			const events = await ExpectedEventRepository.listAll(key);
+			const find = (id: string) => events.find((e) => e.id === id);
+			expect(find(upcoming.id)).toMatchObject({ status: 'pending', matchedTransactionId: null });
+			expect(find(past.id)).toMatchObject({ status: 'missed', matchedTransactionId: null });
+			expect((await checkIntegrity(key)).issues).toEqual([]);
 		});
 	});
 

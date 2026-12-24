@@ -12,7 +12,7 @@ import {
 import { GoalContributionRepository, SavingsGoalRepository } from '../dexie/savingsGoalRepository';
 import { UserProfileRepository } from '../dexie/userProfileRepository';
 import { TransactionEngine } from '../../domain/transactions/transactionEngine';
-import { isValidIsoDate } from '../../domain/shared/dateMath';
+import { isValidIsoDate, todayLocalISO } from '../../domain/shared/dateMath';
 import type { Account } from '../../domain/entities';
 
 export type IntegrityIssue =
@@ -32,6 +32,8 @@ export type IntegrityIssue =
 	| { kind: 'invalid-date'; transactionId: string; date: string }
 	| { kind: 'unknown-account'; transactionId: string; accountId: string }
 	| { kind: 'unknown-category'; transactionId: string; categoryId: string }
+	/** A reminder marked as paid whose entry is gone, so it can never be matched again. */
+	| { kind: 'stuck-reminder'; eventId: string }
 	/** A record elsewhere (a recurring payment, a budget, a loan…) names something that is gone. */
 	| { kind: 'dangling-reference'; owner: string; missing: string };
 
@@ -44,8 +46,8 @@ export interface IntegrityReport {
  * Read-only audit of the ledger against the rules everything else relies on: an account's balance
  * is its opening balance plus its entries, an entry's categories add up to its amount, both
  * halves of a transfer exist and cancel out, and every entry points at things that exist. Nothing is
- * written. Balances are derived data and `repairBalances` can rebuild them; everything else is
- * reported for the user to look at, because guessing which side of a broken record is right would
+ * written. Balances are derived data and `repairBalances` can rebuild them, and `repairStuckReminders`
+ * can reopen a reminder paid by an entry that is gone; everything else is reported for the user to look at, because guessing which side of a broken record is right would
  * risk making it worse.
  */
 export async function checkIntegrity(key: CryptoKey): Promise<IntegrityReport> {
@@ -198,7 +200,7 @@ async function findDanglingReferences(
 			noTransaction(event.matchedTransactionId) ||
 			(event.status === 'matched' && !event.matchedTransactionId)
 		) {
-			dangling('A recurring-payment reminder marked as paid', 'the entry that paid it');
+			issues.push({ kind: 'stuck-reminder', eventId: event.id });
 		}
 	}
 	for (const liability of liabilities) {
@@ -278,6 +280,26 @@ export async function repairBalances(key: CryptoKey): Promise<number> {
 	return wrong.length;
 }
 
+/**
+ * Reopens reminders marked as paid by an entry that no longer exists: due again, or missed once the
+ * date has passed, as when a paying entry is deleted. Returns how many were reopened.
+ */
+export async function repairStuckReminders(key: CryptoKey): Promise<number> {
+	const { issues } = await checkIntegrity(key);
+	const stuck = new Set(
+		issues.flatMap((issue) => (issue.kind === 'stuck-reminder' ? [issue.eventId] : []))
+	);
+	const today = todayLocalISO();
+	for (const event of await ExpectedEventRepository.listAll(key)) {
+		if (!stuck.has(event.id)) continue;
+		await ExpectedEventRepository.update(key, event.id, {
+			status: event.expectedDate < today ? 'missed' : 'pending',
+			matchedTransactionId: null
+		});
+	}
+	return stuck.size;
+}
+
 /** One line a person can read, with enough to find the entry in the ledger. */
 export function describeIntegrityIssue(issue: IntegrityIssue): string {
 	switch (issue.kind) {
@@ -293,6 +315,8 @@ export function describeIntegrityIssue(issue: IntegrityIssue): string {
 			return `An entry belongs to an account that no longer exists (entry ${shortId(issue.transactionId)}).`;
 		case 'unknown-category':
 			return `An entry uses a category that no longer exists (entry ${shortId(issue.transactionId)}).`;
+		case 'stuck-reminder':
+			return 'A recurring-payment reminder is marked as paid, but the entry that paid it no longer exists.';
 		case 'dangling-reference':
 			return `${issue.owner} refers to ${issue.missing}, which no longer exists.`;
 	}

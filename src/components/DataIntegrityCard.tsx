@@ -8,6 +8,7 @@ import {
 	checkIntegrity,
 	describeIntegrityIssue,
 	repairBalances,
+	repairStuckReminders,
 	type IntegrityReport
 } from '../data/io/integrityService';
 
@@ -16,20 +17,24 @@ const MAX_LISTED_ISSUES = 8;
 
 /**
  * "Check my data": re-derives every account balance from its entries and looks for entries that
- * contradict themselves. Reads only; the one fix on offer rebuilds balances, which are derived.
+ * contradict themselves. Reads only, unless one of the two safe fixes is chosen: rebuilding balances,
+ * which are derived, and reopening reminders whose paying entry is gone.
  */
 export function DataIntegrityCard() {
 	const { getEncryptionKey } = useSession();
 	const [busy, setBusy] = useState(false);
 	const [report, setReport] = useState<IntegrityReport | null>(null);
 
-	async function run(action: 'check' | 'repair') {
+	async function run(action: 'check' | 'balances' | 'reminders') {
 		setBusy(true);
 		try {
 			const key = getEncryptionKey();
-			if (action === 'repair') {
+			if (action === 'balances') {
 				const fixed = await repairBalances(key);
 				toast.success(`Rebuilt ${fixed} account balance${fixed === 1 ? '' : 's'}.`);
+			} else if (action === 'reminders') {
+				const fixed = await repairStuckReminders(key);
+				toast.success(`Reopened ${fixed} reminder${fixed === 1 ? '' : 's'}.`);
 			}
 			setReport(await checkIntegrity(key));
 		} catch (err) {
@@ -40,7 +45,8 @@ export function DataIntegrityCard() {
 	}
 
 	const balanceProblems = report?.issues.filter((i) => i.kind === 'balance-mismatch').length ?? 0;
-	const otherProblems = (report?.issues.length ?? 0) - balanceProblems;
+	const stuckReminders = report?.issues.filter((i) => i.kind === 'stuck-reminder').length ?? 0;
+	const otherProblems = (report?.issues.length ?? 0) - balanceProblems - stuckReminders;
 
 	return (
 		<Card className="mb-6">
@@ -50,8 +56,8 @@ export function DataIntegrityCard() {
 			<CardContent className="flex flex-col gap-4">
 				<p className="text-sm text-muted-foreground">
 					Re-adds every account from its entries and looks for anything that doesn’t agree with
-					itself, such as a transfer missing its other half. Nothing is changed unless you choose to
-					rebuild the balances.
+					itself, such as a transfer missing its other half. Nothing is changed unless you choose a
+					fix.
 				</p>
 				<div>
 					<Button type="button" variant="outline" disabled={busy} onClick={() => void run('check')}>
@@ -82,11 +88,18 @@ export function DataIntegrityCard() {
 										…and {report.issues.length - MAX_LISTED_ISSUES} more.
 									</p>
 								)}
-								{balanceProblems > 0 && (
-									<div>
-										<Button type="button" disabled={busy} onClick={() => void run('repair')}>
-											Rebuild balances
-										</Button>
+								{(balanceProblems > 0 || stuckReminders > 0) && (
+									<div className="flex flex-wrap gap-2">
+										{balanceProblems > 0 && (
+											<Button type="button" disabled={busy} onClick={() => void run('balances')}>
+												Rebuild balances
+											</Button>
+										)}
+										{stuckReminders > 0 && (
+											<Button type="button" disabled={busy} onClick={() => void run('reminders')}>
+												Reopen reminders
+											</Button>
+										)}
 									</div>
 								)}
 								{otherProblems > 0 && (
