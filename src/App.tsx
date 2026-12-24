@@ -1,4 +1,4 @@
-import { lazy, useEffect, useRef, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { Toaster } from './components/ui/sonner';
 import { TooltipProvider } from './components/ui/tooltip';
@@ -24,6 +24,7 @@ import { OnboardingScreen } from './components/OnboardingScreen';
 import { LockScreen } from './components/LockScreen';
 import { BlockedScreen } from './components/BlockedScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { PageLoading } from './components/PageLoading';
 import { StorageWarningBanner } from './components/StorageWarningBanner';
 import { UpdateAvailableBanner } from './components/UpdateAvailableBanner';
 import { BiometricEnrollmentPrompt } from './components/BiometricEnrollmentPrompt';
@@ -401,7 +402,14 @@ function Gate() {
 						</Route>
 						{/* Spec 008: a pure redirect, deliberately outside AppShell — no nav shell needed
 						    for what's only ever a brief loading state before navigating onward. */}
-						<Route path="share-target-landing" element={<ShareTargetLandingPage />} />
+						<Route
+							path="share-target-landing"
+							element={
+								<Suspense fallback={<PageLoading />}>
+									<ShareTargetLandingPage />
+								</Suspense>
+							}
+						/>
 					</Routes>
 				</ErrorBoundary>
 			</BrowserRouter>

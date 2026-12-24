@@ -20,6 +20,7 @@ function isCurrentlyDismissed(): boolean {
 // (most notably on Safari, which doesn't support the API).
 export function StorageWarningBanner() {
 	const [dismissed, setDismissed] = useState(isCurrentlyDismissed);
+	const [expanded, setExpanded] = useState(false);
 
 	function handleDismiss() {
 		safeSetItem(DISMISSED_UNTIL_KEY, String(Date.now() + DISMISS_DURATION_MS));
@@ -31,16 +32,29 @@ export function StorageWarningBanner() {
 	return (
 		<div
 			role="alert"
-			className="flex items-start gap-3 border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200"
+			className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-amber-300 bg-amber-50 px-4 py-1.5 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200"
 		>
-			<TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-			<p className="flex-1">
-				Your browser couldn't guarantee protected storage for this app. Your data may be deleted
-				automatically if the device runs low on space. Back up regularly from Backup &amp; Restore.
-			</p>
+			<TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
+			<p className="min-w-0 flex-1">Storage isn't protected.</p>
+			<Button
+				variant="link"
+				size="sm"
+				className="h-auto p-0"
+				aria-expanded={expanded}
+				onClick={() => setExpanded((open) => !open)}
+			>
+				{expanded ? 'Less' : 'Why?'}
+			</Button>
 			<Button variant="link" size="sm" className="h-auto p-0" onClick={handleDismiss}>
 				Dismiss
 			</Button>
+			{expanded && (
+				<p className="w-full">
+					Your browser couldn't guarantee protected storage for this app. Your data may be deleted
+					automatically if the device runs low on space. Back up regularly from Backup &amp;
+					Restore.
+				</p>
+			)}
 		</div>
 	);
 }

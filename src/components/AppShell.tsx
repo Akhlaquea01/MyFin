@@ -27,6 +27,7 @@ import { useQuickTour } from '../hooks/useQuickTour';
 import { useUnreadAlerts } from '../hooks/useUnreadAlerts';
 import { useWaitingReview } from '../hooks/useWaitingReview';
 import { HubTabs } from './HubTabs';
+import { PageLoading } from './PageLoading';
 import {
 	HUBS,
 	SIDEBAR_SECTIONS,
@@ -265,15 +266,6 @@ function BottomBar({ onOpenMenu }: { onOpenMenu: () => void }) {
 				<MoreHorizontal className="size-5" />
 			</button>
 		</nav>
-	);
-}
-
-/** Shown for the instant a page's code is being fetched; the shell around it stays put. */
-function PageLoading() {
-	return (
-		<div role="status" aria-live="polite" className="p-8 text-sm text-muted-foreground">
-			Loading…
-		</div>
 	);
 }
 

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { parseSharedText } from '../../src/lib/shareTarget';
 
 /**
  * public/sw-share-target.js is plain JS that only runs inside a service worker, so it is loaded
@@ -94,6 +95,32 @@ describe('share-target service worker', () => {
 		);
 		const meta = await (await cache.match(`/share-target-meta/${id}`))!.json();
 		expect(meta).toMatchObject({ sharedText: 'Rs.500 debited from A/c XX1234', savedAt: clock });
+	});
+
+	// The worker cannot import the app's rule, so it carries a copy that could drift.
+	it('picks the same text as the app for every mix of fields', async () => {
+		const options = [undefined, '', 'given'];
+		for (const text of options) {
+			for (const url of options) {
+				for (const title of options) {
+					const fields = {
+						text: text && 'the text',
+						url: url && 'https://example.test',
+						title: title && 'the title'
+					};
+					const form = new FormData();
+					for (const [name, value] of Object.entries(fields)) {
+						if (value !== undefined) form.set(name, value);
+					}
+					cache = new FakeCache();
+					await loadWorker(cache, () => clock)(form);
+					const [meta] = [...cache.entries.values()];
+					expect((await meta.json()).sharedText, JSON.stringify(fields)).toBe(
+						parseSharedText(fields)
+					);
+				}
+			}
+		}
 	});
 
 	it('discards shares nobody collected within a day, but keeps recent ones', async () => {

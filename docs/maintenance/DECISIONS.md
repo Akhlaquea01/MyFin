@@ -63,7 +63,7 @@ non-obvious ones:
 - `TransactionEngine.deleteTransaction` refuses the entry behind a person loan, an investment trade or a
   liability payment; the owning page removes its record first, then the entry. An entry tagged as a debt
   payment is the exception: deleting it gives the money back to the debt.
-- Changing a budget's period type (monthly ↔ yearly) clears its earlier periods.
+- Changing a budget's period type (monthly ↔ yearly) or its category clears its earlier periods.
 - A budget's current period follows spend back-filled into the period before it, while rollover is on;
   turning rollover off keeps what had already rolled in.
 - Removing a goal contribution that came from an entry keeps the entry's Savings tag but takes the goal

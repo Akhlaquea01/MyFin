@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -16,6 +17,16 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 const appVersion = /^\d+\.\d+\.\d+$/.test(process.env.APP_VERSION ?? '')
 	? (process.env.APP_VERSION as string)
 	: pkg.version;
+
+// The commit's date, not the build's: rebuilding the same commit must give the same files, or an
+// installed PWA would be offered an update with nothing new in it.
+function describeCommit(): string {
+	try {
+		return execFileSync('git', ['log', '-1', '--format=%cs (%h)'], { encoding: 'utf-8' }).trim();
+	} catch {
+		return '';
+	}
+}
 
 /**
  * Injects the Content-Security-Policy into the built `index.html`.
@@ -126,7 +137,8 @@ function ocrAssetsPlugin(): Plugin {
 // resolves when the plugin is disabled (to a no-op), so no app code needs to know.
 export default defineConfig(({ mode }) => ({
 	define: {
-		__APP_VERSION__: JSON.stringify(appVersion)
+		__APP_VERSION__: JSON.stringify(appVersion),
+		__BUILD_COMMIT__: JSON.stringify(describeCommit())
 	},
 	plugins: [
 		cspPlugin(),
@@ -154,7 +166,12 @@ export default defineConfig(({ mode }) => ({
 				icons: [
 					{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
 					{ src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-					{ src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+					{
+						src: '/icons/icon-maskable-512.png',
+						sizes: '512x512',
+						type: 'image/png',
+						purpose: 'maskable'
+					}
 				],
 				// Long-press on the installed icon: the two ways to record something in a couple of taps.
 				shortcuts: [

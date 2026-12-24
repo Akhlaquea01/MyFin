@@ -339,7 +339,9 @@ export async function hasActiveBudgetForCategory(
  * Saves changes to a budget. Its items are periods of one shape — calendar months or calendar years —
  * so switching the period type drops them: left in place they sat beside the new ones, and a monthly
  * item from before the switch was listed (and counted by the dashboard and health score) under what
- * was now a yearly budget. The new period's item is created the next time the budget is read.
+ * was now a yearly budget. A change of category drops them too: they were planned for the old one, but
+ * would be measured against the new one's spending. The new period's item is created the next time the
+ * budget is read.
  */
 export async function updateBudget(
 	key: CryptoKey,
@@ -349,6 +351,8 @@ export async function updateBudget(
 	const before = await BudgetRepository.getById(key, id);
 	if (!before) throw new Error('That budget no longer exists.');
 	const updated = await BudgetRepository.update(key, id, changes);
-	if (updated.periodType !== before.periodType) await BudgetItemRepository.removeForBudget(id);
+	if (updated.periodType !== before.periodType || updated.categoryId !== before.categoryId) {
+		await BudgetItemRepository.removeForBudget(id);
+	}
 	return updated;
 }

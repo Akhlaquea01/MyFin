@@ -30,6 +30,7 @@ describe('About page: app updates', () => {
 		render(<AboutPage />);
 		expect(screen.getByRole('heading', { name: 'About' })).toBeInTheDocument();
 		expect(screen.getByText(__APP_VERSION__)).toBeInTheDocument();
+		expect(screen.getByText(/^\d{4}-\d{2}-\d{2} \([0-9a-f]+\)$/)).toBeInTheDocument();
 		expect(screen.queryByText('App updates')).not.toBeInTheDocument();
 		expect(screen.queryByRole('button', { name: 'Check for updates' })).not.toBeInTheDocument();
 	});
