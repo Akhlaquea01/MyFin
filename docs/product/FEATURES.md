@@ -522,7 +522,7 @@ A pass over the app's flows (onboarding, lock, entry, Review, backup, notificati
 
 The Android-side code below compiled only against stand-ins for the Android and Capacitor APIs here (there is no Android SDK on the dev machine); the GitHub Actions APK build is the first real compile, and the behaviour needs trying on a phone:
 
-- **Automatic backups to a folder** — `NativeBackupFolderPlugin.java` (Storage Access Framework: pick a folder once, write a new encrypted file per scheduled backup).
+- **Automatic backups to a folder** — `NativeBackupFolderPlugin.java` (Storage Access Framework: pick a folder once, write a new encrypted file per scheduled backup and read it back).
 - **Sharing a statement into the app** — `NativeSharePlugin.java` and the manifest filter; a CSV or `.xlsx` opens in Import, a PDF or legacy `.xls` in Check statement (Feature 030). A half-filled form is protected by a confirmation before any share replaces it.
 
 ### Not done
@@ -761,6 +761,7 @@ The remaining items from the audit that could be done and checked: charts that d
 ### Key Capabilities
 
 - **Charts**: the area under a line is drawn again (the `Filler` plugin was never registered, so `fill: true` did nothing and warned on every render). A chart is no longer rebuilt when something unrelated on its page changes — typing a threshold on the Forecast page used to destroy and redraw the chart on every keystroke. Every chart also has a visually hidden table of its numbers, so a screen reader can move through them rather than hear one long label.
+- **Automatic backups are checked before they count**: a new backup is opened with the PIN, then the saved file is read back and compared with it. Only then is it recorded as successful and are older files trimmed; one that does not match is deleted. The Backup page says why the last run failed (permission, space, a file that read back wrong, or the write itself).
 - **Automatic backups keep the newest ten**: after each successful run, older `myfin-auto-backup-YYYY-MM-DD.json` files in the folder are removed. Only files with exactly that name are ever considered, the file just written is never removed, and a failure while trimming never marks the backup itself as failed. The Backup page says so.
 - **Amount filter**: **Min amount** and **Max amount** on the Transactions list, in either direction (a ₹500 expense and a ₹500 income both count as 500), bounds included. Saved views remember the range, and so does a starter-setup template. A value that is not an amount, or a minimum above the maximum, is reported when you press Filter and the list is left alone.
 - **Act on several entries**: tick entries (or **Select all** for everything the filters show) and a bar offers **Set category**, **Delete** and **Clear**. Delete asks once; a transfer loses both sides. The result says what happened, including what was skipped and why: transfers have no category, an entry already split across categories would lose its split, and an entry that belongs to a loan, payment or investment is reversed from its own page. Reloading the list clears the selection.

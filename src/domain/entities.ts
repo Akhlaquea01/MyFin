@@ -606,6 +606,9 @@ export interface CaptureSettings {
 
 export const DEFAULT_AUTO_LOCK_TIMEOUT_MS = 5 * 60 * 1000; // FR-003, spec clarification
 
+/** `verify-failed`: the file was written but did not read back as the backup it should hold. */
+export type BackupFailureReason = 'permission' | 'no-space' | 'verify-failed' | 'write-failed';
+
 /** Scheduled local encrypted backup config (spec 019, FR-026–FR-031). Singleton, same
  *  `'local-user'` id pattern as `UserProfile`/`DebtPlannerPreference`. Unencrypted by design —
  *  `directoryHandle` is an opaque, non-exportable browser permission object (structured-clone
@@ -622,6 +625,8 @@ export interface AutoBackupSettings {
 	nativeFolder?: { uri: string; name: string };
 	lastBackupAt?: string;
 	lastBackupStatus?: 'success' | 'failed';
+	/** Why the last run failed; absent after a success, or a failure recorded by an older version. */
+	lastBackupFailure?: BackupFailureReason;
 }
 
 /**
