@@ -21,6 +21,14 @@ describe('StorageWarningBanner dismissal', () => {
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 	});
 
+	it('is one line until asked why', async () => {
+		render(<StorageWarningBanner />);
+		expect(screen.queryByText(/may be deleted/)).not.toBeInTheDocument();
+
+		await userEvent.click(screen.getByRole('button', { name: 'Why?' }));
+		expect(screen.getByText(/may be deleted/)).toBeInTheDocument();
+	});
+
 	it('stays dismissed across a remount (simulating a reload) within the dismissal window', async () => {
 		const { unmount } = render(<StorageWarningBanner />);
 		await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));

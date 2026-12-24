@@ -101,8 +101,8 @@ throughout) all held up under review and under the new randomized ledger test.
    is pinned by tests, so it was left alone.
 6. **Low — Share target** accepts a cross-site POST (it buffers text/images that the user must still confirm
    in the app). INTERNET permission is declared although the app is offline-only (CSP `connect-src 'self'`
-   already blocks exfiltration). The PWA icons are generated placeholders and the "maskable" icon is the
-   same artwork without a safe zone.
+   already blocks exfiltration); the Security page explains it. The maskable icon has had its own artwork,
+   with a safe zone, since 2026-12-24.
 7. **Low — npm advisories left**: `shadcn` CLI and `@capacitor/cli` dependency trees (dev tooling only),
    `exceljs → uuid` (the flagged code path, `uuid` v3/v5/v6 with a caller-supplied buffer, is not used —
    ExcelJS only calls `v4()`). `npm audit fix --force` would _downgrade_ ExcelJS to 3.x, so it was not run.
@@ -185,7 +185,8 @@ item's `actualAmount` with no transactions behind it; they now record real spend
    the two writes can still orphan an entry; it is then an ordinary, deletable ledger entry.
 3. **`releaseMatches` trusts a 25-day window** (G-17): an event is only looked for among paid events due within
    25 days of the entry's current or previous date, which is wider than either matching window. A paid event
-   whose entry was moved by a path that does not pass the old date would not be freed.
+   whose entry was moved by a path that does not pass the old date would not be freed. Since 2026-12-24 one
+   whose entry was deleted can be reopened from "Check my data" (**Reopen reminders**).
 4. ~~**The Analytics category chart and the monthly income/expense trend now differ by the month's refunds**
    (G-16)~~ — resolved 2026-12-10 (owner's choice): the Analytics income/expense trend, the period Report and
    the Financial Health score now take a refund off money out, as the Dashboard and Budgets already did, so
@@ -282,8 +283,8 @@ table). Each defect below was first reproduced with a throwaway test, then fixed
 
 ### 8.2 Known limits left in place
 
-1. **Changing a budget's category keeps its periods.** Their planned amounts are the old limit, measured
-   against the new category's spend.
+1. ~~**Changing a budget's category keeps its periods.**~~ Fixed 2026-12-24: they are cleared, after a
+   confirmation, as for a change of period type.
 2. **Replay protection already lost to an earlier PIN change is not recovered:** only changes made after
    this fix keep the ledger valid.
 3. **`deleteTransaction` now decrypts the loan, repayment, liability and holding tables once per call** to
@@ -339,7 +340,8 @@ before it started.
 ### 9.2 Seen, not changed
 
 - Sample data can only be tried by downloading the sample template and importing the file.
-- The storage warning banner takes a fifth of a phone screen until dismissed.
+- ~~The storage warning banner takes a fifth of a phone screen until dismissed.~~ One line since 2026-12-24,
+  with the explanation behind "Why?".
 - Deleting the last row of a long virtualized list keeps the scroll position but re-reads the whole ledger.
 
 ### 9.3 Verification

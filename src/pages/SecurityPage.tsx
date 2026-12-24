@@ -34,6 +34,7 @@ import {
 	type BiometricAvailability
 } from '../lib/biometric';
 import { MAX_PIN_LENGTH, MIN_PIN_LENGTH } from '../domain/auth/pinPolicy';
+import { isNativeAppUpdateAvailable } from '../lib/native/nativeAppUpdate';
 import type { UserProfile } from '../domain/entities';
 
 const AUTO_LOCK_CHOICES_MIN = [1, 2, 5, 15, 30] as const;
@@ -280,6 +281,19 @@ export function SecurityPage() {
 					</div>
 				</CardContent>
 			</Card>
+
+			{isNativeAppUpdateAvailable() && (
+				<Card>
+					<CardHeader>
+						<CardTitle>Internet access</CardTitle>
+						<CardDescription>
+							Android lists an internet permission for MyFin. It is used only to check for and
+							download app updates from GitHub, and only when you press the button in About. Your
+							financial data is never sent.
+						</CardDescription>
+					</CardHeader>
+				</Card>
+			)}
 
 			<Dialog open={dialogOpen} onOpenChange={(open) => !busy && setDialogOpen(open)}>
 				<DialogContent>
