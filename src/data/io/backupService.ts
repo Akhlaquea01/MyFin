@@ -3,7 +3,7 @@ import { clearAllTables } from '../dexie/clearAllTables';
 import { encryptRow, decryptRows, getDecrypted } from '../dexie/encryptedTable';
 import { nullableIdIndex } from '../dexie/indexable';
 import {
-	encrypt,
+	encryptJson,
 	decrypt,
 	sha256Hex,
 	deriveEncryptionKey,
@@ -293,12 +293,13 @@ export async function createBackup(
 	pin: string
 ): Promise<BackupFile> {
 	const payload = await collectPayload(key);
-	const checksum = await sha256Hex(JSON.stringify(payload));
+	const json = JSON.stringify(payload);
+	const checksum = await sha256Hex(json);
 	// Deliberately NOT the session key: a backup leaves the device, so it is encrypted under a
 	// key derived at the much higher backup iteration count. Reusing the interactive-unlock key
 	// would have pinned the file's offline resistance to the interactive cost forever.
 	const backupKey = await deriveEncryptionKey(pin, encryptionSaltBase64, BACKUP_PBKDF2_ITERATIONS);
-	const { iv, ciphertext } = await encrypt(backupKey, payload);
+	const { iv, ciphertext } = await encryptJson(backupKey, json);
 
 	return {
 		container: CONTAINER,

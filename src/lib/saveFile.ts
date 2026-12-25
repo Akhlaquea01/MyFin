@@ -1,16 +1,9 @@
 import { Capacitor } from '@capacitor/core';
 import { saveAs } from 'file-saver';
-
-// Chunked so a multi-megabyte workbook can't overflow the argument limit of `String.fromCharCode`.
-const BASE64_CHUNK_BYTES = 0x8000;
+import { bytesToBase64 } from './base64';
 
 async function blobToBase64(blob: Blob): Promise<string> {
-	const bytes = new Uint8Array(await blob.arrayBuffer());
-	let binary = '';
-	for (let i = 0; i < bytes.length; i += BASE64_CHUNK_BYTES) {
-		binary += String.fromCharCode(...bytes.subarray(i, i + BASE64_CHUNK_BYTES));
-	}
-	return btoa(binary);
+	return bytesToBase64(new Uint8Array(await blob.arrayBuffer()));
 }
 
 /**

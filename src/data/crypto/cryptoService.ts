@@ -1,6 +1,8 @@
 // Native Web Crypto API only — no cryptography dependency (Constitution Principles II, V).
 // PBKDF2-SHA256 (210,000 iterations) derives a 256-bit AES-GCM key from the user's PIN.
 
+import { bytesToBase64 } from '../../lib/base64';
+
 // Interactive unlock cost. OWASP's current PBKDF2-HMAC-SHA256 guidance is 600,000; this
 // sits below it deliberately because it runs on the main thread on every unlock, and is
 // compensated by the online throttle in domain/auth/pinPolicy.ts. A backup file has no such
@@ -20,10 +22,7 @@ export interface EncryptedBlob {
 }
 
 function toBase64(bytes: ArrayBuffer | Uint8Array): string {
-	const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-	let binary = '';
-	for (const byte of arr) binary += String.fromCharCode(byte);
-	return btoa(binary);
+	return bytesToBase64(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
 }
 
 function fromBase64(b64: string): Uint8Array {
@@ -126,8 +125,13 @@ function timingSafeEqual(a: string, b: string): boolean {
 }
 
 export async function encrypt(key: CryptoKey, plaintext: unknown): Promise<EncryptedBlob> {
+	return encryptJson(key, JSON.stringify(plaintext));
+}
+
+/** `encrypt` for a value already turned into JSON, so a large one is not serialized again. */
+export async function encryptJson(key: CryptoKey, json: string): Promise<EncryptedBlob> {
 	const iv = crypto.getRandomValues(new Uint8Array(GCM_IV_LENGTH_BYTES));
-	const encoded = new TextEncoder().encode(JSON.stringify(plaintext));
+	const encoded = new TextEncoder().encode(json);
 	const ciphertext = await crypto.subtle.encrypt(
 		{ name: 'AES-GCM', iv: asBufferSource(iv) },
 		key,
