@@ -175,11 +175,10 @@ item's `actualAmount` with no transactions behind it; they now record real spend
 
 ### 6.2 Known limits left in place
 
-1. **Data-template import still does not rebuild the debt, savings and trade links.** Goal contributions are
-   imported without their `transactionId`, a liability's `payments` and a holding's `trades` are not carried
-   across, and entries tagged for a debt or goal keep the tag without naming the target (deliberate: naming it
-   would let a later edit apply the entry a second time). Those entries lose their "managed elsewhere"
-   protection after a round trip. (The import is now all-or-nothing, G-12.)
+1. ~~**Data-template import does not rebuild the debt, savings and trade links.**~~ Fixed 2026-12-25: debt
+   payments, goal contributions and trades are linked to their imported entries, and a debt or goal is named on
+   an entry only once that link exists, so nothing is applied twice. Still not linked, on purpose: payments
+   and trades of a debt or holding that was already here, and entries that repeat an existing one.
 2. ~~**Person-loan writes are compensated, not a single database transaction** (G-14).~~ Fixed 2026-12-25: a loan
    or repayment and its ledger entry are encrypted first, then saved or deleted in one database transaction.
 3. **`releaseMatches` trusts a 25-day window** (G-17): an event is only looked for among paid events due within
