@@ -24,6 +24,7 @@ import { SegmentedBar } from '../components/charts/SegmentedBar';
 import { TrendBars } from '../components/charts/TrendBars';
 import { DashboardCustomizeSheet } from '../components/DashboardCustomizeSheet';
 import { useSession } from '../context/SessionContext';
+import { useConfirm } from '../lib/confirm';
 import { getDashboardSummary, type DashboardSummary } from '../domain/analytics/dashboardService';
 import {
 	getDashboardInsights,
@@ -103,6 +104,7 @@ function headlineSize(text: string): string {
 export function DashboardPage() {
 	const { getEncryptionKey } = useSession();
 	const key = getEncryptionKey();
+	const confirm = useConfirm();
 
 	const [summary, setSummary] = useState<DashboardSummary | null>(null);
 	const [insights, setInsights] = useState<DashboardInsights | null>(null);
@@ -118,6 +120,8 @@ export function DashboardPage() {
 	const [accountCount, setAccountCount] = useState<number | null>(null);
 	const [categoryCount, setCategoryCount] = useState(0);
 	const [seeding, setSeeding] = useState(false);
+	const [ledgerEmpty, setLedgerEmpty] = useState(false);
+	const [loadingSample, setLoadingSample] = useState(false);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -127,7 +131,7 @@ export function DashboardPage() {
 			getLendingSummary(key),
 			MerchantRepository.list(key),
 			UserProfileRepository.get(),
-			AccountRepository.list(key, false),
+			AccountRepository.list(key),
 			CategoryRepository.list(key)
 		])
 			.then(([nextSummary, nextLending, nextMerchants, profile, accounts, categories]) => {
@@ -135,7 +139,8 @@ export function DashboardPage() {
 				setSummary(nextSummary);
 				setLending(nextLending);
 				setMerchants(nextMerchants);
-				setAccountCount(accounts.length);
+				setAccountCount(accounts.filter((account) => !account.isArchived).length);
+				setLedgerEmpty(accounts.length === 0 && nextSummary.recentTransactions.length === 0);
 				setCategoryCount(categories.length);
 				setLayout(resolveDashboardLayout(profile?.dashboardLayout));
 			})
@@ -170,6 +175,28 @@ export function DashboardPage() {
 			toast.error(err instanceof Error ? err.message : 'Could not add categories.');
 		} finally {
 			setSeeding(false);
+		}
+	}
+
+	async function trySampleData() {
+		const ok = await confirm({
+			title: 'Try with sample data?',
+			message:
+				'This adds two example accounts, a few entries, a budget, a goal, a loan and an investment, so you can look around.\n\nTo start fresh later, use "Clear all data" on the Backup screen. It removes everything, your PIN included.',
+			confirmLabel: 'Add sample data'
+		});
+		if (!ok) return;
+		setLoadingSample(true);
+		try {
+			// Loaded on demand: only a first run ever needs it.
+			const { loadSampleData } = await import('../data/io/sampleData');
+			await loadSampleData(key);
+			toast.success('Sample data added');
+			setReloadToken((n) => n + 1);
+		} catch (err) {
+			toast.error(err instanceof Error ? err.message : 'Could not add the sample data.');
+		} finally {
+			setLoadingSample(false);
 		}
 	}
 
@@ -639,6 +666,20 @@ export function DashboardPage() {
 								</Link>
 							</li>
 						</ol>
+						{ledgerEmpty && (
+							<p className="text-muted-foreground">
+								Just looking around?{' '}
+								<Button
+									variant="link"
+									size="sm"
+									className="h-auto p-0"
+									disabled={loadingSample}
+									onClick={() => void trySampleData()}
+								>
+									{loadingSample ? 'Adding…' : 'Try with sample data'}
+								</Button>
+							</p>
+						)}
 					</CardContent>
 				</Card>
 			)}

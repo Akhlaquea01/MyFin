@@ -122,9 +122,9 @@ export const SAMPLE_DATA_TEMPLATE: DataTemplate = {
 			{
 				id: 'nw111111-1111-4111-8111-111111111111',
 				date: '2026-09-01',
-				totalAssets: 88888889989800,
+				totalAssets: 5101000,
 				totalLiabilities: 45000000,
-				netWorth: 88888844989800,
+				netWorth: -39899000,
 				createdAt: 1788699245267,
 				updatedAt: 1788699245267
 			}

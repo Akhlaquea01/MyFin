@@ -376,7 +376,7 @@ Export and import sanitized, reusable configuration templates (categories, accou
 ### Key Capabilities
 
 - **Sanitized Template Creation**: Strips personal transaction histories, balances, attachment blobs, and user identifiers, exporting only structural metadata.
-- **Starter Template Library**: Bundled with a verified default template (`SAMPLE_DATA_TEMPLATE`) for immediate first-run setup.
+- **Starter Template Library**: Bundled with a verified default template (`SAMPLE_DATA_TEMPLATE`) for immediate first-run setup. The first-run card on the Dashboard loads it in one tap (**Try with sample data**), moved to the current month, while there are no accounts or entries.
 - **UUID Remapping & Conflict Resolution**: Automatically resolves ID collisions and remaps foreign key references during template import.
 - **Pre-Import Review**: Displays summary card showing how many accounts, categories, and rules will be added before committing to database.
 
