@@ -2,6 +2,8 @@
 // logic, so it lives here rather than src/domain/ (research.md §2), matching the existing
 // convention set by src/lib/webauthn.ts and src/lib/singleInstance.ts.
 
+import { bytesToBase64 } from './base64';
+
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_RAW_BYTES = 20 * 1024 * 1024; // 20MB (research.md §7)
 const MAX_DIMENSION_PX = 1600; // research.md §2
@@ -82,14 +84,7 @@ export async function compressImage(file: File): Promise<CompressedImage> {
 	}
 	return {
 		mimeType: outputMime,
-		data: arrayBufferToBase64(arrayBuffer),
+		data: bytesToBase64(new Uint8Array(arrayBuffer)),
 		sizeBytes: arrayBuffer.byteLength
 	};
-}
-
-function arrayBufferToBase64(buffer: ArrayBuffer): string {
-	let binary = '';
-	const bytes = new Uint8Array(buffer);
-	for (const byte of bytes) binary += String.fromCharCode(byte);
-	return btoa(binary);
 }

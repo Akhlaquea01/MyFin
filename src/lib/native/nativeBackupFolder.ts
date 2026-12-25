@@ -4,6 +4,7 @@
 // Framework does the same job: the user picks a folder once, Android remembers the grant, and each
 // scheduled backup becomes a new file in it. Only the already-encrypted backup text goes through.
 import { registerPlugin } from '@capacitor/core';
+import { bytesToBase64 } from '../base64';
 import { isNativePluginAvailable } from './platform';
 
 const PLUGIN_NAME = 'NativeBackupFolder';
@@ -53,16 +54,9 @@ export async function nativeBackupFolderHasAccess(uri: string): Promise<boolean>
 	}
 }
 
-const BASE64_CHUNK_BYTES = 0x8000;
-
-/** UTF-8 text to base64 — chunked so a multi-megabyte backup cannot overflow `fromCharCode`'s arguments. */
+/** UTF-8 text to base64. */
 export function utf8ToBase64(text: string): string {
-	const bytes = new TextEncoder().encode(text);
-	let binary = '';
-	for (let i = 0; i < bytes.length; i += BASE64_CHUNK_BYTES) {
-		binary += String.fromCharCode(...bytes.subarray(i, i + BASE64_CHUNK_BYTES));
-	}
-	return btoa(binary);
+	return bytesToBase64(new TextEncoder().encode(text));
 }
 
 /** Creates `filename` in the chosen folder holding `text`. Rejects unless the saved file reads back the same. */
