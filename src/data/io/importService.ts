@@ -1,5 +1,6 @@
 import Papa from 'papaparse';
-import ExcelJS from 'exceljs';
+import type ExcelJS from 'exceljs';
+import { newWorkbook } from './excelWorkbook';
 import { TransactionRepository } from '../dexie/transactionRepository';
 import { TransactionEngine } from '../../domain/transactions/transactionEngine';
 import { createCategorizationResolver } from '../../domain/categorization/resolveCategorization';
@@ -130,7 +131,7 @@ export function cellToText(value: ExcelJS.CellValue): string {
 
 /** Parses the first worksheet of an XLSX file's header row and data rows. */
 export async function parseXlsx(buffer: ArrayBuffer): Promise<ParsedFile> {
-	const workbook = new ExcelJS.Workbook();
+	const workbook = await newWorkbook();
 	await workbook.xlsx.load(buffer);
 	const sheet = workbook.worksheets[0];
 	if (!sheet) return { headers: [], rows: [], errors: [] };

@@ -1,11 +1,11 @@
 import Papa from 'papaparse';
-import ExcelJS from 'exceljs';
 import { AccountRepository } from '../dexie/accountRepository';
 import { CategoryRepository } from '../dexie/categoryRepository';
 import { TransactionRepository } from '../dexie/transactionRepository';
 import { MerchantRepository } from '../dexie/merchantRepository';
 import { TagRepository, TransactionTagRepository } from '../dexie/tagRepository';
 import { buildCategoryLabels } from '../../domain/categories/categoryHierarchy';
+import { newWorkbook } from './excelWorkbook';
 
 export interface ExportRow {
 	// The first five columns are the original export, in their original order, so a file produced
@@ -129,7 +129,7 @@ export function exportToCsvBlob(rows: ExportRow[]): Blob {
 }
 
 export async function exportToXlsxBlob(rows: ExportRow[]): Promise<Blob> {
-	const workbook = new ExcelJS.Workbook();
+	const workbook = await newWorkbook();
 	const sheet = workbook.addWorksheet('Transactions');
 	sheet.columns = [
 		{ header: 'Date', key: 'date' },
