@@ -1,7 +1,7 @@
 import { db, type PersonRow, type PersonLoanRow, type PersonLoanRepaymentRow } from './db';
-import { putEncrypted, getDecrypted, decryptRows } from './encryptedTable';
+import { encryptRow, putEncrypted, getDecrypted, decryptRows } from './encryptedTable';
 import { TransactionEngine } from '../../domain/transactions/transactionEngine';
-import { TransactionRepository } from './transactionRepository';
+import { TransactionRepository, type LinkedWrite } from './transactionRepository';
 import {
 	computePendingBalance,
 	validateRepaymentAmount,
@@ -78,15 +78,24 @@ function movementNote(direction: LoanDirection, personName: string, isRepayment:
 }
 
 /**
- * Deletes the ledger movement behind a loan or repayment, if it is still there. Tolerates it being
- * gone already: removal deletes the loan/repayment record FIRST and the movement second, so that a
- * failure in between leaves a visible, deletable ledger entry rather than a loan whose principal
- * movement has vanished (which would count the money twice). A retry must not then be refused
- * because the movement it was about to delete no longer exists.
+ * Deletes records and the ledger movements behind them in one step: a crash in between used to
+ * leave a movement that no loan explained. A movement that is already gone is no obstacle.
  */
-async function deleteMovement(key: CryptoKey, transactionId: string): Promise<void> {
-	if (await TransactionRepository.getById(key, transactionId)) {
-		await TransactionEngine.deleteTransaction(key, transactionId);
+async function removeWithMovements(
+	key: CryptoKey,
+	transactionIds: string[],
+	linked: LinkedWrite
+): Promise<void> {
+	const found = await Promise.all(
+		transactionIds.map((id) => TransactionRepository.getById(key, id))
+	);
+	const movements = found.filter((tx) => tx !== null);
+	await TransactionRepository.remove(
+		movements.map((tx) => tx.id),
+		linked
+	);
+	for (const accountId of new Set(movements.map((tx) => tx.accountId))) {
+		await TransactionEngine.recalculateAccountBalance(key, accountId);
 	}
 }
 
@@ -116,17 +125,6 @@ export const PersonLoanRepository = {
 			input.direction === 'lent'
 				? -Math.abs(input.principalAmount)
 				: Math.abs(input.principalAmount);
-		const tx = await TransactionEngine.recordTransaction(key, {
-			accountId: input.accountId,
-			date: input.date,
-			amount: signedAmount,
-			type: 'transfer',
-			transferPairId: null,
-			notes: movementNote(input.direction, person.name, false),
-			source: 'manual',
-			reviewStatus: 'confirmed'
-		});
-
 		const now = Date.now();
 		const loan: PersonLoan = {
 			id: crypto.randomUUID(),
@@ -137,24 +135,33 @@ export const PersonLoanRepository = {
 			dueDate: input.dueDate,
 			notes: input.notes,
 			accountId: input.accountId,
-			transactionId: tx.id,
+			transactionId: crypto.randomUUID(),
 			writeOffAmount: 0,
 			writeOffAt: null,
 			createdAt: now,
 			updatedAt: now
 		};
-		try {
-			await putEncrypted(db.personLoans, key, loan, {
-				personId: loan.personId,
-				accountId: loan.accountId,
-				direction: loan.direction
-			});
-		} catch (err) {
-			// The movement is already in the ledger; without its loan it would be money that moved for no
-			// recorded reason. Take it back out (best effort) and report the original failure.
-			await TransactionEngine.deleteTransaction(key, tx.id).catch(() => undefined);
-			throw err;
-		}
+		const row = await encryptRow<PersonLoanRow, PersonLoan>(key, loan, {
+			personId: loan.personId,
+			accountId: loan.accountId,
+			direction: loan.direction
+		});
+		await TransactionEngine.recordTransaction(
+			key,
+			{
+				id: loan.transactionId,
+				accountId: input.accountId,
+				date: input.date,
+				amount: signedAmount,
+				type: 'transfer',
+				transferPairId: null,
+				notes: movementNote(input.direction, person.name, false),
+				source: 'manual',
+				reviewStatus: 'confirmed'
+			},
+			[],
+			{ linked: { tables: [db.personLoans], write: () => db.personLoans.put(row) } }
+		);
 		return loan;
 	},
 
@@ -256,12 +263,18 @@ export const PersonLoanRepository = {
 	async remove(key: CryptoKey, id: string): Promise<void> {
 		const loan = await getDecrypted<PersonLoanRow, PersonLoan>(db.personLoans, key, id);
 		if (!loan) return;
-		for (const repayment of await LoanRepaymentRepository.listForLoan(key, id)) {
-			await LoanRepaymentRepository.remove(key, repayment.id);
-		}
-		// The record first, its ledger movement second — see `deleteMovement`.
-		await db.personLoans.delete(id);
-		await deleteMovement(key, loan.transactionId);
+		const repayments = await LoanRepaymentRepository.listForLoan(key, id);
+		await removeWithMovements(
+			key,
+			[loan.transactionId, ...repayments.map((r) => r.transactionId)],
+			{
+				tables: [db.personLoans, db.personLoanRepayments],
+				write: async () => {
+					await db.personLoanRepayments.where('loanId').equals(id).delete();
+					await db.personLoans.delete(id);
+				}
+			}
+		);
 	},
 
 	async getById(key: CryptoKey, id: string): Promise<PersonLoan | undefined> {
@@ -305,17 +318,6 @@ export const LoanRepaymentRepository = {
 		// (negative).
 		const signedAmount =
 			loan.direction === 'lent' ? Math.abs(input.amount) : -Math.abs(input.amount);
-		const tx = await TransactionEngine.recordTransaction(key, {
-			accountId: input.accountId,
-			date: input.date,
-			amount: signedAmount,
-			type: 'transfer',
-			transferPairId: null,
-			notes: movementNote(loan.direction, person.name, true),
-			source: 'manual',
-			reviewStatus: 'confirmed'
-		});
-
 		const now = Date.now();
 		const repayment: LoanRepayment = {
 			id: crypto.randomUUID(),
@@ -323,20 +325,32 @@ export const LoanRepaymentRepository = {
 			amount: input.amount,
 			date: input.date,
 			accountId: input.accountId,
-			transactionId: tx.id,
+			transactionId: crypto.randomUUID(),
 			createdAt: now,
 			updatedAt: now
 		};
-		try {
-			await putEncrypted(db.personLoanRepayments, key, repayment, {
-				loanId: repayment.loanId,
-				accountId: repayment.accountId
-			});
-		} catch (err) {
-			// As for a new loan: do not leave a movement in the ledger that no repayment explains.
-			await TransactionEngine.deleteTransaction(key, tx.id).catch(() => undefined);
-			throw err;
-		}
+		const row = await encryptRow<PersonLoanRepaymentRow, LoanRepayment>(key, repayment, {
+			loanId: repayment.loanId,
+			accountId: repayment.accountId
+		});
+		await TransactionEngine.recordTransaction(
+			key,
+			{
+				id: repayment.transactionId,
+				accountId: input.accountId,
+				date: input.date,
+				amount: signedAmount,
+				type: 'transfer',
+				transferPairId: null,
+				notes: movementNote(loan.direction, person.name, true),
+				source: 'manual',
+				reviewStatus: 'confirmed'
+			},
+			[],
+			{
+				linked: { tables: [db.personLoanRepayments], write: () => db.personLoanRepayments.put(row) }
+			}
+		);
 		return repayment;
 	},
 
@@ -402,9 +416,10 @@ export const LoanRepaymentRepository = {
 			id
 		);
 		if (!existing) return;
-		// The record first, its ledger movement second — see `deleteMovement`.
-		await db.personLoanRepayments.delete(id);
-		await deleteMovement(key, existing.transactionId);
+		await removeWithMovements(key, [existing.transactionId], {
+			tables: [db.personLoanRepayments],
+			write: () => db.personLoanRepayments.delete(id)
+		});
 	},
 
 	async listForLoan(key: CryptoKey, loanId: string): Promise<LoanRepayment[]> {

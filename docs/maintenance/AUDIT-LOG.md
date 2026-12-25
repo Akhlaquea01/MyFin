@@ -180,9 +180,8 @@ item's `actualAmount` with no transactions behind it; they now record real spend
    across, and entries tagged for a debt or goal keep the tag without naming the target (deliberate: naming it
    would let a later edit apply the entry a second time). Those entries lose their "managed elsewhere"
    protection after a round trip. (The import is now all-or-nothing, G-12.)
-2. **Person-loan writes are compensated, not a single database transaction** (G-14): the ledger entry is built
-   with the engine, which encrypts and cannot share a Dexie transaction. A crash (rather than an error) between
-   the two writes can still orphan an entry; it is then an ordinary, deletable ledger entry.
+2. ~~**Person-loan writes are compensated, not a single database transaction** (G-14).~~ Fixed 2026-12-25: a loan
+   or repayment and its ledger entry are encrypted first, then saved or deleted in one database transaction.
 3. **`releaseMatches` trusts a 25-day window** (G-17): an event is only looked for among paid events due within
    25 days of the entry's current or previous date, which is wider than either matching window. A paid event
    whose entry was moved by a path that does not pass the old date would not be freed. Since 2026-12-24 one

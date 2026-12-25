@@ -1,3 +1,4 @@
+import type { Table } from 'dexie';
 import {
 	db,
 	type TransactionRow,
@@ -60,6 +61,16 @@ export interface NewTransactionInput {
 	/** The recurring rule this entry was the source of (see `Transaction.recurringRuleId`). Set by the
 	 *  data-template import, which restores a rule together with the entry that created it. */
 	recurringRuleId?: string | null;
+}
+
+/**
+ * Writes to other tables that must succeed or fail together with the entry, such as the loan a
+ * movement belongs to. `write` runs inside the database transaction, so it may await nothing but
+ * Dexie calls: encrypt the rows beforehand.
+ */
+export interface LinkedWrite {
+	tables: Table[];
+	write: () => Promise<unknown>;
 }
 
 export interface SplitInput {
@@ -140,7 +151,8 @@ export const TransactionRepository = {
 	async create(
 		key: CryptoKey,
 		input: NewTransactionInput,
-		splits: SplitInput[]
+		splits: SplitInput[],
+		linked?: LinkedWrite
 	): Promise<Transaction> {
 		assertValidDate(input.date);
 		const now = Date.now();
@@ -200,12 +212,17 @@ export const TransactionRepository = {
 			)
 		);
 
-		await db.transaction('rw', db.transactions, db.transactionSplits, async () => {
-			await db.transactions.put(transactionRow);
-			for (const row of splitRows) {
-				await db.transactionSplits.put(row);
+		await db.transaction(
+			'rw',
+			[db.transactions, db.transactionSplits, ...(linked?.tables ?? [])],
+			async () => {
+				await db.transactions.put(transactionRow);
+				for (const row of splitRows) {
+					await db.transactionSplits.put(row);
+				}
+				await linked?.write();
 			}
-		});
+		);
 
 		return transaction;
 	},
@@ -288,15 +305,22 @@ export const TransactionRepository = {
 	 * investment trade must be reversed through the page that owns it (see `getLoanLink`), and
 	 * account balances and recurring matches are recomputed by `TransactionEngine.deleteTransaction`.
 	 */
-	async remove(ids: string[]): Promise<void> {
+	async remove(ids: string[], linked?: LinkedWrite): Promise<void> {
 		await db.transaction(
 			'rw',
-			[db.transactions, db.transactionSplits, db.transactionTags, db.attachments],
+			[
+				db.transactions,
+				db.transactionSplits,
+				db.transactionTags,
+				db.attachments,
+				...(linked?.tables ?? [])
+			],
 			async () => {
 				await db.transactionSplits.where('transactionId').anyOf(ids).delete();
 				await db.transactionTags.where('transactionId').anyOf(ids).delete();
 				await db.attachments.where('transactionId').anyOf(ids).delete();
 				await db.transactions.bulkDelete(ids);
+				await linked?.write();
 			}
 		);
 	},
