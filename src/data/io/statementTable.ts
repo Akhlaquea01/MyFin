@@ -1,5 +1,5 @@
 import Papa from 'papaparse';
-import ExcelJS from 'exceljs';
+import { newWorkbook } from './excelWorkbook';
 import { cellToText } from './importService';
 
 /** A CSV as rows of cell text, header and all: a bank's file starts with an account block, so the
@@ -10,7 +10,7 @@ export function readCsvGrid(text: string): string[][] {
 
 /** The first worksheet of an .xlsx as rows of cell text. */
 export async function readXlsxGrid(buffer: ArrayBuffer): Promise<string[][]> {
-	const workbook = new ExcelJS.Workbook();
+	const workbook = await newWorkbook();
 	await workbook.xlsx.load(buffer);
 	const sheet = workbook.worksheets[0];
 	if (!sheet) return [];
