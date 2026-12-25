@@ -8,8 +8,10 @@ import {
 	importDataTemplate,
 	parseDataTemplate
 } from '../../src/data/io/templateService';
+import { loadSampleData, sampleTemplateFor } from '../../src/data/io/sampleData';
 import { checkIntegrity } from '../../src/data/io/integrityService';
 import { computeNetWorth } from '../../src/domain/wealth/wealthEngine';
+import { todayLocalISO } from '../../src/domain/shared/dateMath';
 import { deriveEncryptionKey, randomSaltBase64 } from '../../src/data/crypto/cryptoService';
 
 describe('the downloadable sample template', () => {
@@ -84,5 +86,32 @@ describe('the downloadable sample template', () => {
 			})
 		);
 		expect((await checkIntegrity(key)).issues).toEqual([]);
+	});
+
+	it('"Try with sample data" reads as this month, and only fills an empty ledger', async () => {
+		await loadSampleData(key);
+
+		const today = todayLocalISO();
+		const transactions = await TransactionRepository.search(key);
+		expect(transactions).toHaveLength(3);
+		for (const { date } of transactions) {
+			expect(date.slice(0, 7)).toBe(today.slice(0, 7));
+			expect(date <= today).toBe(true);
+		}
+		expect((await checkIntegrity(key)).issues).toEqual([]);
+		await expect(loadSampleData(key)).rejects.toThrow(/no accounts or transactions/);
+		expect(await TransactionRepository.search(key)).toHaveLength(3);
+	});
+
+	it.each([
+		['2027-02-28', '2027-02-05', '2027-02-28', '2027-03-10', '2027-05-31'],
+		['2027-01-03', '2027-01-03', '2027-01-31', '2027-02-10', '2027-04-30']
+	])('moves the sample dates to the month of %s', (today, loanDate, periodEnd, due, goalDate) => {
+		const { entities } = sampleTemplateFor(today);
+		expect(entities.personLoans![0].date).toBe(loanDate);
+		expect(entities.transactions![1].date).toBe(loanDate);
+		expect(entities.budgetItems![0].periodEnd).toBe(periodEnd);
+		expect(entities.expectedEvents![0].expectedDate).toBe(due);
+		expect(entities.savingsGoals![0].targetDate).toBe(goalDate);
 	});
 });

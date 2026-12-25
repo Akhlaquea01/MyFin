@@ -93,4 +93,20 @@ test.describe('Onboarding & App Lock', () => {
 			timeout: 10000
 		});
 	});
+
+	test('sample data can be tried while the ledger is empty, and is then no longer offered', async ({
+		page
+	}) => {
+		await page.goto('/');
+		await page.getByLabel('Create PIN').fill('482915');
+		await page.getByLabel('Confirm PIN').fill('482915');
+		await page.getByRole('button', { name: 'Set PIN' }).click();
+
+		await page.getByRole('button', { name: 'Try with sample data' }).click();
+		await page.getByRole('button', { name: 'Add sample data' }).click();
+
+		await expect(page.getByText('Sample data added')).toBeVisible();
+		await expect(page.getByText('Monthly grocery restock')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Try with sample data' })).toHaveCount(0);
+	});
 });

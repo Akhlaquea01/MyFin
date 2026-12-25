@@ -337,7 +337,8 @@ before it started.
 
 ### 9.2 Seen, not changed
 
-- Sample data can only be tried by downloading the sample template and importing the file.
+- ~~Sample data can only be tried by downloading the sample template and importing the file.~~ Since 2026-12-25
+  the first-run card offers "Try with sample data" while there are no accounts or entries.
 - ~~The storage warning banner takes a fifth of a phone screen until dismissed.~~ One line since 2026-12-24,
   with the explanation behind "Why?".
 - ~~Deleting the last row of a long virtualized list keeps the scroll position but re-reads the whole ledger.~~
