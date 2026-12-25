@@ -10,9 +10,11 @@ import { TransactionEngine } from '../../src/domain/transactions/transactionEngi
 import {
 	computeNetWorth,
 	editHolding,
+	realizedGain,
 	recordPurchase,
 	recordSale,
 	recordValuation,
+	totalRealizedGain,
 	undoLatestTrade
 } from '../../src/domain/wealth/wealthEngine';
 import { todayLocalISO } from '../../src/domain/shared/dateMath';
@@ -51,6 +53,45 @@ describe('investment trades that move money', () => {
 			costBasis: 100_000
 		});
 	const fresh = async (id: string) => (await InvestmentHoldingRepository.getById(key, id))!;
+
+	describe('realized gain', () => {
+		const sell = (id: string, units: number, price: number | null) =>
+			recordSale(key, id, { units, price, date: '2026-03-04' });
+
+		it('is the proceeds less what the sold units cost, and drops out when undone', async () => {
+			const h = await holding();
+			expect(totalRealizedGain([h])).toBeNull();
+			await sell(h.id, 4, 15_000); // cost 40,000, sold for 60,000
+			const after = await sell(h.id, 6, 9_000); // cost 60,000, sold for 54,000
+			expect(after.trades!.map(realizedGain)).toEqual([20_000, -6_000]);
+			expect(totalRealizedGain([after])).toBe(14_000);
+
+			const undone = await undoLatestTrade(key, h.id, after.trades![1].id);
+			expect(totalRealizedGain([undone])).toBe(20_000);
+		});
+
+		it('adds up to the whole gain when a rounded cost basis is sold off in parts', async () => {
+			const h = await InvestmentHoldingRepository.create(key, {
+				name: 'Fund',
+				type: 'mutual_fund',
+				units: 3,
+				avgPrice: 3_333,
+				costBasis: 10_000
+			});
+			await sell(h.id, 1, 5_000);
+			await sell(h.id, 1, 5_000);
+			const after = await sell(h.id, 1, 5_000);
+			expect(totalRealizedGain([after])).toBe(15_000 - 10_000);
+		});
+
+		it('leaves out purchases and sales recorded without a price', async () => {
+			const h = await holding();
+			await recordPurchase(key, h.id, { units: 5, price: 12_000, date: '2026-03-04' });
+			const after = await sell(h.id, 5, null);
+			expect(after.trades!.map(realizedGain)).toEqual([null, null]);
+			expect(totalRealizedGain([after])).toBeNull();
+		});
+	});
 
 	describe('buying', () => {
 		it('takes the cost out of the account and puts the units on the holding, in one step', async () => {

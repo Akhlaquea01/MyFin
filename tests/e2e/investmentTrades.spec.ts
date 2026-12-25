@@ -138,6 +138,11 @@ test('a purchase and a sale can move money through an account, and the latest tr
 	await sell.getByRole('button', { name: 'Record sale' }).click();
 	await expect(page.getByText(/₹600\.00 added to Checking/)).toBeVisible();
 	await expect(cardFor(page, 'BEL')).toContainText('6 units');
+	// 4 units that cost 400.00 went for 600.00.
+	await expect(page.getByText('Realized gain on sales ₹200.00')).toBeVisible();
+	await page.getByRole('button', { name: 'Edit BEL' }).click();
+	await expect(page.getByRole('dialog').getByText('Realized gain ₹200.00')).toBeVisible();
+	await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 	await page.getByRole('link', { name: 'Accounts', exact: true }).click();
 	await expect(checking()).toContainText('5,600.00');
 });
