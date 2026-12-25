@@ -18,7 +18,13 @@ import {
 import { SavingsGoalRepository, GoalContributionRepository } from '../dexie/savingsGoalRepository';
 import { BudgetRepository, BudgetItemRepository } from '../dexie/budgetRepository';
 import { ensureBudgetItemForPeriod } from '../../domain/budgets/budgetEngine';
-import type { InvestmentType, TransactionPurpose } from '../../domain/entities';
+import type {
+	InvestmentTrade,
+	InvestmentType,
+	LiabilityPayment,
+	Transaction,
+	TransactionPurpose
+} from '../../domain/entities';
 import { RecurringRepository, ExpectedEventRepository } from '../dexie/recurringRepository';
 import { CategorizationRuleRepository, isKeywordRule } from '../dexie/categorizationRuleRepository';
 import { normalizeMatchText } from '../../domain/categorization/keywordMatching';
@@ -293,7 +299,13 @@ async function runTemplateImport(
 	const merchantAliasRemap = new Map<string, string>();
 	const tagRemap = new Map<string, string>();
 	const holdingRemap = new Map<string, string>();
+	const valuationRemap = new Map<string, string>();
 	const liabilityRemap = new Map<string, string>();
+	// Payments and trades are only rebuilt on records this import creates: one that was already here
+	// has its own balance and history, which the file's payments are not part of.
+	const createdHoldingIds = new Set<string>();
+	const createdLiabilityIds = new Set<string>();
+	const createdGoalIds = new Set<string>();
 	const savingsGoalRemap = new Map<string, string>();
 	const budgetRemap = new Map<string, string>();
 	const recurringRuleRemap = new Map<string, string>();
@@ -301,6 +313,10 @@ async function runTemplateImport(
 	const personRemap = new Map<string, string>();
 	const personLoanRemap = new Map<string, string>();
 	const transactionIsDuplicateOfExisting = new Set<string>();
+	// Entries by file id that no entry from before this import matches. Only these can carry a link:
+	// a copy of an existing entry must not own a payment, or deleting it would undo that payment.
+	const newTransactions = new Map<string, Transaction>();
+	const createdTransactionIds = new Set<string>();
 	// (spec 016, FR-010): every `${resolvedBudgetId}|${periodStart}` pair touched while importing
 	// budgetItems, recomputed from the destination's own transactions once import finishes —
 	// the file's own actualAmount/plannedAmount is never trusted (see step 25 below).
@@ -497,6 +513,7 @@ async function runTemplateImport(
 				avgPrice: h.avgPrice
 			});
 			holdingRemap.set(h.id, created.id);
+			createdHoldingIds.add(created.id);
 			existingHoldings.push(created);
 			recordCreated('investmentHoldings');
 		}
@@ -516,11 +533,12 @@ async function runTemplateImport(
 		if (match) {
 			recordSkipped('investmentValuations', 'already-exists');
 		} else {
-			await InvestmentValuationRepository.create(key, {
+			const created = await InvestmentValuationRepository.create(key, {
 				holdingId: resolvedHoldingId,
 				date: v.date,
 				value: v.value
 			});
+			valuationRemap.set(v.id, created.id);
 			recordCreated('investmentValuations');
 		}
 	}
@@ -549,6 +567,7 @@ async function runTemplateImport(
 				duplicateWarningDismissed: l.duplicateWarningDismissed ?? false
 			});
 			liabilityRemap.set(l.id, created.id);
+			createdLiabilityIds.add(created.id);
 			existingLiabilities.push(created);
 			recordCreated('liabilities');
 		}
@@ -587,31 +606,9 @@ async function runTemplateImport(
 				targetDate: g.targetDate
 			});
 			savingsGoalRemap.set(g.id, created.id);
+			createdGoalIds.add(created.id);
 			existingGoals.push(created);
 			recordCreated('savingsGoals');
-		}
-	}
-
-	// 11. Goal Contributions
-	const existingContribs = await GoalContributionRepository.list(key);
-	for (const gc of entities.goalContributions ?? []) {
-		const resolvedGoalId = savingsGoalRemap.get(gc.goalId);
-		if (!resolvedGoalId) {
-			recordSkipped('goalContributions', 'unresolved-relationship');
-			continue;
-		}
-		const match = existingContribs.find(
-			(ec) => ec.goalId === resolvedGoalId && ec.date === gc.date && ec.amount === gc.amount
-		);
-		if (match) {
-			recordSkipped('goalContributions', 'already-exists');
-		} else {
-			await GoalContributionRepository.create(key, {
-				goalId: resolvedGoalId,
-				amount: gc.amount,
-				date: gc.date
-			});
-			recordCreated('goalContributions');
 		}
 	}
 
@@ -1017,9 +1014,8 @@ async function runTemplateImport(
 				// Keep where a captured entry came from, including when its message arrived and
 				// what time it states, so a restored ledger can still tell a repeat from a new payment.
 				...(tx.capture ? { capture: tx.capture } : {}),
-				// The tag comes across. Its link to a debt or goal does not: the payments and contributions
-				// those links point at are not rebuilt from the file, and keeping the link would make a later
-				// edit apply the entry a second time. Bills and investments are imported first, so they remap.
+				// A debt or goal is named afterwards (step 21d), and only once the payment or contribution
+				// is linked: naming it without one would make a later edit apply the entry a second time.
 				...(importedPurpose ? { purpose: importedPurpose } : {}),
 				// Rules are imported before transactions (step 14), so the rule the entry created remaps.
 				...(tx.recurringRuleId && recurringRuleRemap.has(tx.recurringRuleId)
@@ -1031,6 +1027,11 @@ async function runTemplateImport(
 		);
 
 		transactionRemap.set(tx.id, createdTx.id);
+		// Two equal payments on one day are flagged too, but both are the file's own and keep their links.
+		if (duplicateId === null || createdTransactionIds.has(duplicateId)) {
+			newTransactions.set(tx.id, createdTx);
+		}
+		createdTransactionIds.add(createdTx.id);
 		recordCreated('transactions');
 		if (isDuplicate) {
 			recordFlagged('transactions');
@@ -1152,6 +1153,108 @@ async function runTemplateImport(
 				transactionId: resolvedTransactionId
 			});
 			recordCreated('loanRepayments');
+		}
+	}
+
+	// 21d. Debt payments, goal contributions and trades, linked to the entries they came from. Balances
+	// and units already include them, so only the links are restored; nothing is applied again.
+	const linkedTargets = new Map<string, string>(); // file transaction id -> debt or goal it is linked to
+
+	for (const l of entities.liabilities ?? []) {
+		const liabilityId = liabilityRemap.get(l.id);
+		if (!liabilityId || !createdLiabilityIds.has(liabilityId) || !l.payments?.length) continue;
+		const payments: LiabilityPayment[] = [];
+		for (const payment of l.payments) {
+			const entry = newTransactions.get(payment.transactionId);
+			// An entry that no longer matches its payment is left unlinked: undoing it would move the
+			// wrong amount.
+			if (!entry || entry.amount !== -payment.amount || linkedTargets.has(payment.transactionId)) {
+				recordSkipped('liabilityPayments', 'unresolved-relationship', l.name);
+				continue;
+			}
+			payments.push({
+				id: crypto.randomUUID(),
+				amount: payment.amount,
+				date: payment.date,
+				accountId: entry.accountId,
+				transactionId: entry.id
+			});
+			linkedTargets.set(payment.transactionId, liabilityId);
+		}
+		if (payments.length > 0) await LiabilityRepository.update(key, liabilityId, { payments });
+	}
+
+	const existingContribs = await GoalContributionRepository.list(key);
+	for (const gc of entities.goalContributions ?? []) {
+		const resolvedGoalId = savingsGoalRemap.get(gc.goalId);
+		if (!resolvedGoalId) {
+			recordSkipped('goalContributions', 'unresolved-relationship');
+			continue;
+		}
+		const match = existingContribs.find(
+			(ec) => ec.goalId === resolvedGoalId && ec.date === gc.date && ec.amount === gc.amount
+		);
+		if (match) {
+			recordSkipped('goalContributions', 'already-exists');
+			continue;
+		}
+		const entry = gc.transactionId ? newTransactions.get(gc.transactionId) : undefined;
+		const linkable = entry && entry.amount === -gc.amount && !linkedTargets.has(gc.transactionId!);
+		await GoalContributionRepository.create(key, {
+			goalId: resolvedGoalId,
+			amount: gc.amount,
+			date: gc.date,
+			transactionId: linkable ? entry.id : null
+		});
+		if (linkable) linkedTargets.set(gc.transactionId!, resolvedGoalId);
+		recordCreated('goalContributions');
+	}
+
+	for (const h of entities.investmentHoldings ?? []) {
+		const holdingId = holdingRemap.get(h.id);
+		if (!holdingId || !createdHoldingIds.has(holdingId) || !h.trades?.length) continue;
+		let trades: InvestmentTrade[] = [];
+		for (const trade of h.trades) {
+			const entry = trade.transactionId ? newTransactions.get(trade.transactionId) : undefined;
+			const movement = trade.kind === 'buy' ? -(trade.amount ?? 0) : trade.amount;
+			const valuationId = trade.valueChange && valuationRemap.get(trade.valueChange.id);
+			if (trade.transactionId && (!entry || entry.amount !== movement)) {
+				// Undoing goes back one trade at a time, so nothing before a missing one can be kept.
+				for (let i = 0; i <= trades.length; i++) {
+					recordSkipped('investmentTrades', 'unresolved-relationship', h.name);
+				}
+				trades = [];
+				continue;
+			}
+			trades.push({
+				...trade,
+				id: crypto.randomUUID(),
+				accountId: entry?.accountId ?? null,
+				transactionId: entry?.id ?? null,
+				valueChange:
+					trade.valueChange && valuationId ? { ...trade.valueChange, id: valuationId } : null
+			});
+		}
+		if (trades.length > 0) await InvestmentHoldingRepository.update(key, holdingId, { trades });
+	}
+
+	for (const tx of rawTransactions) {
+		const purpose = tx.purpose;
+		const entry = newTransactions.get(tx.id);
+		if (!entry || !purpose?.targetId) continue;
+		if (purpose.kind !== 'debt' && purpose.kind !== 'savings') continue;
+		const targetId = (purpose.kind === 'debt' ? liabilityRemap : savingsGoalRemap).get(
+			purpose.targetId
+		);
+		if (!targetId) continue;
+		// One still waiting in Review has not been applied yet, so confirming it is its first time.
+		const appliesOnConfirm =
+			tx.reviewStatus === 'unreviewed' &&
+			(createdLiabilityIds.has(targetId) || createdGoalIds.has(targetId));
+		if (linkedTargets.get(tx.id) === targetId || appliesOnConfirm) {
+			await TransactionRepository.update(key, entry.id, {
+				purpose: { kind: purpose.kind, targetId }
+			});
 		}
 	}
 
