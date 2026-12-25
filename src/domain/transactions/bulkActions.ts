@@ -3,7 +3,7 @@
 // the single flows refuse (an entry that belongs to a loan, payment or trade) is skipped here, and
 // the batch carries on and reports counts instead of stopping half way.
 import { TransactionRepository } from '../../data/dexie/transactionRepository';
-import { TransactionEngine } from './transactionEngine';
+import { TransactionEngine, recalculateAccountBalance } from './transactionEngine';
 
 export interface BulkDeleteResult {
 	deleted: number;
@@ -30,6 +30,7 @@ export async function bulkDeleteTransactions(
 	const result: BulkDeleteResult = { deleted: 0, linked: 0, failed: 0 };
 	// Deleting one leg of a transfer deletes both, so the other leg, if also selected, is already gone.
 	const removedWithPair = new Set<string>();
+	const touchedAccounts = new Set<string>();
 	for (const id of new Set(ids)) {
 		if (removedWithPair.has(id)) {
 			result.deleted++;
@@ -45,13 +46,23 @@ export async function bulkDeleteTransactions(
 				result.failed++;
 				continue;
 			}
-			await TransactionEngine.deleteTransaction(key, id);
+			const pair = tx.transferPairId
+				? await TransactionRepository.getById(key, tx.transferPairId)
+				: null;
+			// Noted first: an entry can be gone even if a later step of its deletion fails.
+			touchedAccounts.add(tx.accountId);
+			if (pair) touchedAccounts.add(pair.accountId);
+			await TransactionEngine.deleteTransaction(key, id, {
+				knownUnlinked: true,
+				deferBalance: true
+			});
 			result.deleted++;
 			if (tx.transferPairId) removedWithPair.add(tx.transferPairId);
 		} catch {
 			result.failed++;
 		}
 	}
+	for (const accountId of touchedAccounts) await recalculateAccountBalance(key, accountId);
 	return result;
 }
 

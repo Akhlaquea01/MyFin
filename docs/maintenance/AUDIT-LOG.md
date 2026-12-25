@@ -342,7 +342,9 @@ before it started.
 - Sample data can only be tried by downloading the sample template and importing the file.
 - ~~The storage warning banner takes a fifth of a phone screen until dismissed.~~ One line since 2026-12-24,
   with the explanation behind "Why?".
-- Deleting the last row of a long virtualized list keeps the scroll position but re-reads the whole ledger.
+- ~~Deleting the last row of a long virtualized list keeps the scroll position but re-reads the whole ledger.~~
+  Since 2026-12-25 the row is taken off the list as it is, and a bulk delete looks up linked records and
+  recalculates each account's balance once for the batch.
 
 ### 9.3 Verification
 
