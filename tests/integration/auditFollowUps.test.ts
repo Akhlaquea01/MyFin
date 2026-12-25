@@ -12,7 +12,11 @@ import {
 	SavingsGoalRepository
 } from '../../src/data/dexie/savingsGoalRepository';
 import { TransactionRepository } from '../../src/data/dexie/transactionRepository';
-import { PersonLoanRepository, PersonRepository } from '../../src/data/dexie/personLoanRepository';
+import {
+	LoanRepaymentRepository,
+	PersonLoanRepository,
+	PersonRepository
+} from '../../src/data/dexie/personLoanRepository';
 import { UserProfileRepository } from '../../src/data/dexie/userProfileRepository';
 import { TransactionEngine } from '../../src/domain/transactions/transactionEngine';
 import { generateExpectedEvents } from '../../src/domain/recurring/recurringEngine';
@@ -230,6 +234,39 @@ describe('audit follow-ups', () => {
 
 			expect(await TransactionRepository.count()).toBe(0);
 			expect((await AccountRepository.getById(key, bank))!.currentBalance).toBe(1_000_000);
+		});
+
+		it('saves nothing of a repayment, or removes nothing of a loan, when one part fails', async () => {
+			const asha = await person();
+			const loan = await PersonLoanRepository.create(key, {
+				personId: asha.id,
+				direction: 'lent',
+				principalAmount: 10_000,
+				date: '2026-03-01',
+				dueDate: null,
+				notes: null,
+				accountId: bank
+			});
+			const repay = { loanId: loan.id, amount: 4_000, date: '2026-03-05', accountId: bank };
+			const balance = async () => (await AccountRepository.getById(key, bank))!.currentBalance;
+
+			vi.spyOn(db.personLoanRepayments, 'put').mockRejectedValueOnce(new Error('disk full'));
+			await expect(LoanRepaymentRepository.create(key, repay)).rejects.toThrow('disk full');
+			expect(await TransactionRepository.count()).toBe(1);
+			expect(await balance()).toBe(990_000);
+
+			await LoanRepaymentRepository.create(key, repay);
+			vi.spyOn(db.personLoans, 'delete').mockRejectedValueOnce(new Error('disk full'));
+			await expect(PersonLoanRepository.remove(key, loan.id)).rejects.toThrow('disk full');
+			expect(await PersonLoanRepository.getById(key, loan.id)).toBeDefined();
+			expect(await LoanRepaymentRepository.listForLoan(key, loan.id)).toHaveLength(1);
+			expect(await TransactionRepository.count()).toBe(2);
+			expect(await balance()).toBe(994_000);
+
+			await PersonLoanRepository.remove(key, loan.id);
+			expect(await TransactionRepository.count()).toBe(0);
+			expect(await LoanRepaymentRepository.listForLoan(key, loan.id)).toEqual([]);
+			expect(await balance()).toBe(1_000_000);
 		});
 
 		it('can still remove a loan whose ledger movement is already gone', async () => {

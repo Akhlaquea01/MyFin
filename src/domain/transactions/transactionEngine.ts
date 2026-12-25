@@ -2,6 +2,7 @@ import { AccountRepository } from '../../data/dexie/accountRepository';
 import {
 	TransactionRepository,
 	UNCATEGORIZED_CATEGORY_ID,
+	type LinkedWrite,
 	type NewTransactionInput,
 	type SplitInput
 } from '../../data/dexie/transactionRepository';
@@ -96,6 +97,8 @@ export interface RecordOptions {
 	 * history whose target-side records are not being restored (a data-template import).
 	 */
 	skipPurposeEffects?: boolean;
+	/** The record this entry belongs to, saved in the same database transaction. */
+	linked?: LinkedWrite;
 }
 
 /** Called with a sentence describing what marking an entry's purpose did to its target. */
@@ -151,7 +154,7 @@ export const TransactionEngine = {
 			}
 		}
 
-		const tx = await TransactionRepository.create(key, input, resolvedSplits);
+		const tx = await TransactionRepository.create(key, input, resolvedSplits, options.linked);
 		if (categorizationTagIds.length > 0) {
 			await TransactionTagRepository.setTags(tx.id, categorizationTagIds);
 		}
