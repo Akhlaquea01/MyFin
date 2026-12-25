@@ -20,6 +20,8 @@ import {
 	INBOX_LIMIT,
 	NotificationInboxRepository
 } from '../../src/data/dexie/notificationInboxRepository';
+import { NotificationPreferenceRepository } from '../../src/data/dexie/notificationRepository';
+import { LiabilityRepository } from '../../src/data/dexie/wealthRepository';
 import { UnreadableCaptureRepository } from '../../src/data/dexie/unreadableCaptureRepository';
 import { UserProfileRepository } from '../../src/data/dexie/userProfileRepository';
 import { runNotificationCheck } from '../../src/domain/notifications/runNotificationCheck';
@@ -66,6 +68,46 @@ describe('Alerts inbox', () => {
 			autoLockTimeoutMs: 300_000,
 			storagePersisted: true
 		});
+	});
+
+	it('raises low balances and due EMIs once, each behind its own switch', async () => {
+		await AccountRepository.create(key, {
+			name: 'Checking',
+			type: 'bank',
+			openingBalance: 10_000,
+			creditLimit: null,
+			billingCycleDay: null,
+			lowBalanceThresholdMinor: 50_000
+		});
+		await LiabilityRepository.create(key, {
+			name: 'Car loan',
+			type: 'loan',
+			outstandingBalance: 500_000,
+			emiAmount: 20_000,
+			emiDueDay: 5
+		});
+		const kindsAndRoutes = async () =>
+			(await NotificationInboxRepository.list(key)).map((a) => [a.kind, a.route]).sort();
+		const asOf = new Date(2027, 5, 4, 12);
+
+		await NotificationPreferenceRepository.save(key, {
+			lowBalanceAlerts: false,
+			emiDueAlerts: false
+		});
+		await runNotificationCheck(key, asOf);
+		expect(await kindsAndRoutes()).toEqual([]);
+
+		await NotificationPreferenceRepository.save(key, { emiDueAlerts: true });
+		await runNotificationCheck(key, asOf);
+		expect(await kindsAndRoutes()).toEqual([['emiDue', '/liabilities']]);
+
+		await NotificationPreferenceRepository.save(key, { lowBalanceAlerts: true });
+		await runNotificationCheck(key, asOf);
+		await runNotificationCheck(key, asOf);
+		expect(await kindsAndRoutes()).toEqual([
+			['emiDue', '/liabilities'],
+			['lowBalance', '/accounts']
+		]);
 	});
 
 	describe('repository', () => {

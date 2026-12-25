@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { BellRing, CalendarClock, HandCoins, PiggyBank, StickyNote, X } from 'lucide-react';
+import {
+	BellRing,
+	CalendarClock,
+	HandCoins,
+	Landmark,
+	PiggyBank,
+	StickyNote,
+	Wallet,
+	X
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -20,6 +29,8 @@ const KIND_ICON: Record<InboxNotificationKind, typeof BellRing> = {
 	recurring: CalendarClock,
 	budget: PiggyBank,
 	personLoan: HandCoins,
+	lowBalance: Wallet,
+	emiDue: Landmark,
 	captureNote: StickyNote
 };
 

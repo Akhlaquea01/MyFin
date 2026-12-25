@@ -38,7 +38,12 @@ export const NotificationPreferenceRepository = {
 		pref: Partial<
 			Pick<
 				NotificationPreference,
-				'enabled' | 'reminderLeadDays' | 'budgetThresholdPercent' | 'permissionPromptDismissed'
+				| 'enabled'
+				| 'reminderLeadDays'
+				| 'budgetThresholdPercent'
+				| 'permissionPromptDismissed'
+				| 'lowBalanceAlerts'
+				| 'emiDueAlerts'
 			>
 		>
 	): Promise<NotificationPreference> {

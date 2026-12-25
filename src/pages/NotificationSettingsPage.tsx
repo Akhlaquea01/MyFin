@@ -36,6 +36,8 @@ export function NotificationSettingsPage() {
 
 	const [loading, setLoading] = useState(true);
 	const [enabled, setEnabled] = useState(true);
+	const [lowBalanceAlerts, setLowBalanceAlerts] = useState(true);
+	const [emiDueAlerts, setEmiDueAlerts] = useState(true);
 	const [reminderLeadDays, setReminderLeadDays] = useState('1');
 	const [budgetThresholdPercent, setBudgetThresholdPercent] = useState('80');
 	const [saved, setSaved] = useState({ reminderLeadDays: '1', budgetThresholdPercent: '80' });
@@ -47,6 +49,8 @@ export function NotificationSettingsPage() {
 		void NotificationPreferenceRepository.get(key)
 			.then((pref) => {
 				setEnabled(pref.enabled);
+				setLowBalanceAlerts(pref.lowBalanceAlerts ?? true);
+				setEmiDueAlerts(pref.emiDueAlerts ?? true);
 				setReminderLeadDays(String(pref.reminderLeadDays));
 				setBudgetThresholdPercent(String(pref.budgetThresholdPercent));
 				setSaved({
@@ -72,6 +76,8 @@ export function NotificationSettingsPage() {
 			enabled: boolean;
 			reminderLeadDays: number;
 			budgetThresholdPercent: number;
+			lowBalanceAlerts: boolean;
+			emiDueAlerts: boolean;
 		}>
 	): Promise<boolean> {
 		try {
@@ -89,6 +95,24 @@ export function NotificationSettingsPage() {
 			toast.success(value ? 'Notifications enabled' : 'Notifications disabled');
 		} else {
 			setEnabled(!value);
+		}
+	}
+
+	async function handleLowBalanceChange(value: boolean) {
+		setLowBalanceAlerts(value);
+		if (await save({ lowBalanceAlerts: value })) {
+			toast.success(value ? 'Low balance alerts on' : 'Low balance alerts off');
+		} else {
+			setLowBalanceAlerts(!value);
+		}
+	}
+
+	async function handleEmiDueChange(value: boolean) {
+		setEmiDueAlerts(value);
+		if (await save({ emiDueAlerts: value })) {
+			toast.success(value ? 'EMI due alerts on' : 'EMI due alerts off');
+		} else {
+			setEmiDueAlerts(!value);
 		}
 	}
 
@@ -192,16 +216,49 @@ export function NotificationSettingsPage() {
 						/>
 					</div>
 					<p className="-mt-3 text-xs text-muted-foreground">
-						MyFin checks for due bills, budget limits and overdue loans each time you unlock it, so
-						a reminder appears when you open the app — not while it is closed. Tapping one takes you
-						to the matching screen, and every one is kept in your{' '}
+						MyFin checks for due bills and EMIs, budget limits, low balances and overdue loans each
+						time you unlock it, so a reminder appears when you open the app — not while it is
+						closed. Tapping one takes you to the matching screen, and every one is kept in your{' '}
 						<Link to="/alerts" className="underline underline-offset-2">
 							list of alerts
 						</Link>
 						.
 					</p>
+					<div className="flex items-start justify-between gap-4">
+						<div className="flex flex-col gap-1">
+							<Label htmlFor="low-balance-alerts">Low balance alerts</Label>
+							<p className="text-xs text-muted-foreground">
+								When an account falls below zero, or below the threshold you set for it in the{' '}
+								<Link to="/forecast" className="underline underline-offset-2">
+									cash-flow forecast
+								</Link>
+								.
+							</p>
+						</div>
+						<Switch
+							id="low-balance-alerts"
+							checked={lowBalanceAlerts}
+							disabled={!enabled}
+							onCheckedChange={(value) => void handleLowBalanceChange(value)}
+						/>
+					</div>
+					<div className="flex items-start justify-between gap-4">
+						<div className="flex flex-col gap-1">
+							<Label htmlFor="emi-due-alerts">EMI due alerts</Label>
+							<p className="text-xs text-muted-foreground">
+								For debts with an EMI due day, until a payment is recorded. A debt whose EMI is
+								already a recurring payment is not announced twice.
+							</p>
+						</div>
+						<Switch
+							id="emi-due-alerts"
+							checked={emiDueAlerts}
+							disabled={!enabled}
+							onCheckedChange={(value) => void handleEmiDueChange(value)}
+						/>
+					</div>
 					<div className="flex flex-col gap-1.5">
-						<Label htmlFor="reminder-lead-days">Recurring reminder lead time (days)</Label>
+						<Label htmlFor="reminder-lead-days">Bill and EMI reminder lead time (days)</Label>
 						<Input
 							id="reminder-lead-days"
 							type="number"
