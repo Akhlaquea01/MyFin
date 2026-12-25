@@ -395,6 +395,10 @@ export interface NotificationPreference extends Timestamped {
 	reminderLeadDays: number;
 	budgetThresholdPercent: number;
 	permissionPromptDismissed: boolean;
+	/** Alert when an account falls below its low-balance threshold. Absent means on. */
+	lowBalanceAlerts?: boolean;
+	/** Alert when a debt's EMI due day is near. Absent means on. */
+	emiDueAlerts?: boolean;
 }
 
 /** Dedupe log entry — prevents re-showing a notification for the same occurrence
@@ -406,7 +410,8 @@ export interface NotifiedItem extends Timestamped {
 
 /** What kind of reminder an inbox entry is — mirrors `NotificationCandidateKind`, plus
  *  `captureNote`: a "What was it for?" note whose payment never turned up. */
-export type InboxNotificationKind = 'recurring' | 'budget' | 'personLoan' | 'captureNote';
+export type InboxNotificationKind =
+	'recurring' | 'budget' | 'personLoan' | 'lowBalance' | 'emiDue' | 'captureNote';
 
 /**
  * A reminder kept in the in-app Alerts list. The OS notification is fleeting (and absent entirely

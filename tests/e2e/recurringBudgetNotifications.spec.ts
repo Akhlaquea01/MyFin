@@ -290,9 +290,13 @@ test('a widened reminder lead time picks up a previously out-of-window event', a
 	await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
 	await openScreen(page, 'Settings', 'Notifications');
-	await page.getByLabel('Recurring reminder lead time (days)').fill('3');
-	await page.getByLabel('Recurring reminder lead time (days)').blur();
+	await page.getByLabel('Bill and EMI reminder lead time (days)').fill('3');
+	await page.getByLabel('Bill and EMI reminder lead time (days)').blur();
 	await expect(page.getByText('Reminder lead time updated')).toBeVisible();
+	// The low balance and EMI switches save on their own.
+	await page.getByRole('switch', { name: 'EMI due alerts' }).click();
+	await expect(page.getByText('EMI due alerts off')).toBeVisible();
+	await expect(page.getByRole('switch', { name: 'Low balance alerts' })).toBeChecked();
 
 	await page.getByRole('link', { name: 'Accounts' }).click();
 	await page.getByRole('button', { name: 'Add account' }).click();

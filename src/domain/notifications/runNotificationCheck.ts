@@ -1,3 +1,5 @@
+import { AccountRepository } from '../../data/dexie/accountRepository';
+import { LiabilityRepository } from '../../data/dexie/wealthRepository';
 import { CategoryRepository } from '../../data/dexie/categoryRepository';
 import { RecurringRepository, ExpectedEventRepository } from '../../data/dexie/recurringRepository';
 import { BudgetRepository } from '../../data/dexie/budgetRepository';
@@ -9,7 +11,12 @@ import { NotificationInboxRepository } from '../../data/dexie/notificationInboxR
 import { announceAlertsChanged } from '../../lib/alertsEvent';
 import { generateExpectedEvents, markMissedPastDue } from '../recurring/recurringEngine';
 import { ensureCurrentBudgetItem } from '../budgets/budgetEngine';
-import { findDueRecurringEvents, findCrossedBudgetThresholds } from './notificationEngine';
+import {
+	findCrossedBudgetThresholds,
+	findDueEmis,
+	findDueRecurringEvents,
+	findLowBalances
+} from './notificationEngine';
 import {
 	PersonRepository,
 	PersonLoanRepository,
@@ -34,7 +41,9 @@ const RECURRING_LOOKAHEAD_DAYS = 60;
 const ROUTE_BY_KIND: Record<NotificationCandidate['kind'], string> = {
 	recurring: '/recurring?view=upcoming',
 	budget: '/budgets',
-	personLoan: '/people'
+	personLoan: '/people',
+	lowBalance: '/accounts',
+	emiDue: '/liabilities'
 };
 
 async function dispatchAndLog(key: CryptoKey, candidate: NotificationCandidate): Promise<boolean> {
@@ -140,8 +149,28 @@ export async function runNotificationCheck(
 	);
 	const personLoanCandidates = findOverduePersonLoans(overdueLoanInputs, asOfDate);
 
+	const lowBalanceCandidates =
+		preference.lowBalanceAlerts === false
+			? []
+			: findLowBalances(await AccountRepository.list(key, false), asOfDate);
+	const emiCandidates =
+		preference.emiDueAlerts === false
+			? []
+			: findDueEmis(
+					await LiabilityRepository.list(key),
+					activeRules,
+					preference.reminderLeadDays,
+					asOfDate
+				);
+
 	let listed = 0;
-	for (const candidate of [...recurringCandidates, ...budgetCandidates, ...personLoanCandidates]) {
+	for (const candidate of [
+		...recurringCandidates,
+		...budgetCandidates,
+		...personLoanCandidates,
+		...lowBalanceCandidates,
+		...emiCandidates
+	]) {
 		// Listed in the in-app Alerts first, whatever the OS permission is: a reminder the system
 		// notification could not show (permission denied, app closed at the time) is still there to
 		// be seen. One entry per occurrence, by the same dedupe key.
