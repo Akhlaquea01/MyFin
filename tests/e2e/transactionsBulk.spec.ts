@@ -154,3 +154,24 @@ test('select-all picks every entry on the list and clears again', async ({ page 
 	await page.getByRole('checkbox', { name: 'Select all transactions' }).uncheck();
 	await expect(page.getByRole('region', { name: 'Bulk actions' })).not.toBeVisible();
 });
+
+test('deleting one entry takes only it off the list and keeps the selection', async ({ page }) => {
+	await setUp(page, '626205');
+	await page.getByRole('checkbox', { name: /Select transaction Dinner/ }).check();
+	await page.getByRole('checkbox', { name: /Select transaction Fuel/ }).check();
+
+	await row(page, 'Dinner').getByRole('button', { name: 'Delete transaction' }).click();
+	await acceptConfirm(page, 'Delete this transaction');
+	await expect(page.getByText('Transaction deleted')).toBeVisible();
+	await expect(row(page, 'Dinner')).toHaveCount(0);
+	await expect(row(page, 'Fuel')).toHaveCount(1);
+	await expect(row(page, 'Rent')).toHaveCount(1);
+	await expect(page.getByRole('region', { name: 'Bulk actions' })).toContainText('1 selected');
+
+	// It is gone from the ledger too, not only from the screen.
+	await page.getByRole('button', { name: 'Filter', exact: true }).click();
+	await expect(row(page, 'Fuel')).toHaveCount(1);
+	await expect(row(page, 'Dinner')).toHaveCount(0);
+	await goTo(page, 'Accounts', 'Accounts');
+	await expect(page.getByText('₹7,050.00').first()).toBeVisible();
+});

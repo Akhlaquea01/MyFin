@@ -205,6 +205,8 @@ export function TransactionsPage() {
 	const [savedViewsOpen, setSavedViewsOpen] = useState(false);
 	// Only the answer to the latest search is shown; an older, slower one must not replace it.
 	const searchRequestRef = useRef(0);
+	// A search already running when an entry is deleted could still bring it back.
+	const deletedIdsRef = useRef(new Set<string>());
 	const dateRangeReversed = dateFrom !== '' && dateTo !== '' && dateFrom > dateTo;
 	const [linkKinds, setLinkKinds] = useState<Map<string, TransactionLink['kind']>>(new Map());
 	const [saveViewOpen, setSaveViewOpen] = useState(false);
@@ -280,7 +282,7 @@ export function TransactionsPage() {
 			setTags(tagList);
 			setSavedViews(viewList);
 			setLinkKinds(linkKindMap);
-			setTransactions(found);
+			setTransactions(found.filter((t) => !deletedIdsRef.current.has(t.id)));
 			// The list was just rebuilt, so a selection could name rows that are no longer there.
 			setSelectedIds(new Set());
 			if (resetScroll) {
@@ -406,6 +408,18 @@ export function TransactionsPage() {
 			.catch(() => {});
 	}
 
+	/** Takes a deleted entry (and a transfer's other side) off the list without reading the ledger again. */
+	async function dropDeleted(tx: Transaction) {
+		const deleted = deletedIdsRef.current;
+		deleted.add(tx.id);
+		if (tx.transferPairId) deleted.add(tx.transferPairId);
+		setTransactions((prev) => prev.filter((t) => !deleted.has(t.id)));
+		setSelectedIds((prev) => new Set([...prev].filter((id) => !deleted.has(id))));
+		// The filter offers only tags in use, and this may have been the last entry with one.
+		const tagsInUse = await TagRepository.listInUse(key).catch(() => null);
+		if (tagsInUse) setTags(tagsInUse);
+	}
+
 	async function remove(tx: Transaction) {
 		try {
 			// The ledger movement behind a person loan/repayment is not an ordinary entry: deleting it
@@ -429,7 +443,7 @@ export function TransactionsPage() {
 		try {
 			await TransactionEngine.deleteTransaction(key, tx.id);
 			toast.success('Transaction deleted');
-			await refresh();
+			await dropDeleted(tx);
 		} catch (err) {
 			toast.error(err instanceof Error ? err.message : 'Could not delete transaction.');
 		}

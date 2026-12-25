@@ -54,6 +54,14 @@ async function writeAccountBalance(key: CryptoKey, accountId: string): Promise<v
 	await AccountRepository.setBalance(key, accountId, account.openingBalance + total);
 }
 
+/** For a bulk delete, which does these once for the whole batch instead of once per entry. */
+export interface DeleteOptions {
+	/** The caller has checked that no loan, payment or trade owns the entry. */
+	knownUnlinked?: boolean;
+	/** The caller recalculates the balance of every account it touched. */
+	deferBalance?: boolean;
+}
+
 /** Options shared by the write paths that can defer balance maintenance. */
 export interface RecordOptions {
 	/**
@@ -301,14 +309,14 @@ export const TransactionEngine = {
 	 * other account permanently debited (or credited) for a transfer that no longer existed — the
 	 * two balances would then disagree with each other with nothing on screen explaining why.
 	 */
-	async deleteTransaction(key: CryptoKey, id: string): Promise<void> {
+	async deleteTransaction(key: CryptoKey, id: string, options: DeleteOptions = {}): Promise<void> {
 		const tx = await TransactionRepository.getById(key, id);
 		if (!tx) throw new Error(`Transaction ${id} not found`);
 		// The other half of a loan, a liability payment or an investment trade is reversed from the page
 		// that owns the record; deleting it here would leave that record disagreeing with the ledger. The
 		// owners remove their record first, so by the time they delete its entry there is no link left.
 		// A payment tagged as debt is the exception: `clearPurpose` below gives its money back to the debt.
-		const link = await TransactionRepository.getLoanLink(key, id);
+		const link = options.knownUnlinked ? null : await TransactionRepository.getLoanLink(key, id);
 		const reversedWithEntry = link?.kind === 'liability-payment' && tx.purpose?.kind === 'debt';
 		if (link && !reversedWithEntry) throw new Error(linkedTransactionNotice(link).message);
 		const pair = tx.transferPairId
@@ -317,8 +325,10 @@ export const TransactionEngine = {
 		// What the entry did to its target (a balance owed, a goal, a bill) goes with it.
 		if (tx.purpose) await clearPurpose(key, tx, tx.purpose).catch(() => undefined);
 		await TransactionRepository.remove(pair ? [tx.id, pair.id] : [tx.id]);
-		if (pair) await recalculateAccountBalance(key, pair.accountId);
-		await recalculateAccountBalance(key, tx.accountId);
+		if (!options.deferBalance) {
+			if (pair) await recalculateAccountBalance(key, pair.accountId);
+			await recalculateAccountBalance(key, tx.accountId);
+		}
 		// A deleted payment must not keep an expected recurring payment marked as paid. (Transfers
 		// never match a schedule, so they skip the lookup.)
 		if (tx.type !== 'transfer') await releaseMatches(key, id, undefined, [tx.date]).catch(() => 0);

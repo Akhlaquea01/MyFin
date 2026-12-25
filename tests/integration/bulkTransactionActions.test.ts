@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { db } from '../../src/data/dexie/db';
 import { AccountRepository } from '../../src/data/dexie/accountRepository';
 import { CategoryRepository } from '../../src/data/dexie/categoryRepository';
@@ -28,6 +28,10 @@ describe('bulk transaction actions', () => {
 		).id;
 	const categoryOf = async (id: string) =>
 		(await TransactionRepository.getSplits(key, id)).map((s) => s.categoryId);
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
 
 	beforeEach(async () => {
 		await db.delete();
@@ -116,6 +120,31 @@ describe('bulk transaction actions', () => {
 			expect(await TransactionRepository.getById(key, loan.transactionId!)).not.toBeNull();
 			expect(await TransactionRepository.getById(key, ordinary)).toBeNull();
 			expect(await balance(checking)).toBe(97_000);
+		});
+
+		it('reads links and each balance once for the batch, not once per entry', async () => {
+			const ids = [await spend(1000), await spend(2000), await spend(3000, savings)];
+			const links = vi.spyOn(TransactionRepository, 'getLoanLink');
+			const balances = vi.spyOn(AccountRepository, 'setBalance');
+
+			await bulkDeleteTransactions(key, ids);
+
+			expect(links).not.toHaveBeenCalled();
+			expect(balances.mock.calls.map(([, id, amount]) => [id, amount])).toEqual([
+				[checking, 100_000],
+				[savings, 50_000]
+			]);
+		});
+
+		it('still corrects the balances when one entry fails', async () => {
+			const a = await spend(1000);
+			const b = await spend(2000);
+			vi.spyOn(TransactionRepository, 'remove').mockRejectedValueOnce(new Error('disk'));
+
+			const result = await bulkDeleteTransactions(key, [a, b]);
+
+			expect(result).toEqual({ deleted: 1, linked: 0, failed: 1 });
+			expect(await balance(checking)).toBe(99_000);
 		});
 
 		it('reports an id that no longer exists as failed without touching the others', async () => {
