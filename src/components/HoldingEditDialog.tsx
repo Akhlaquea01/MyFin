@@ -19,7 +19,7 @@ import {
 	InvestmentHoldingRepository,
 	InvestmentValuationRepository
 } from '../data/dexie/wealthRepository';
-import { editHolding, undoLatestTrade } from '../domain/wealth/wealthEngine';
+import { editHolding, realizedGain, undoLatestTrade } from '../domain/wealth/wealthEngine';
 import { INVESTMENT_TYPE_LABELS } from '../domain/wealth/investmentTypeLabels';
 import {
 	formatMinorUnits,
@@ -35,6 +35,18 @@ import type {
 	InvestmentValuation
 } from '../domain/entities';
 import { useConfirm } from '../lib/confirm';
+
+function TradeGain({ trade }: { trade: InvestmentTrade }) {
+	const gain = realizedGain(trade);
+	if (gain === null) return null;
+	return (
+		<span
+			className={`text-xs ${gain >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}`}
+		>
+			Realized {gain >= 0 ? 'gain' : 'loss'} {formatMoney(Math.abs(gain))}
+		</span>
+	);
+}
 
 /**
  * Correct a holding after it was added: its name, type, and the units / price it was entered with —
@@ -268,7 +280,7 @@ export function HoldingEditDialog({
 							{trades.length > 0 && (
 								<p className="text-xs text-muted-foreground">
 									Changing the units or price clears the list of trades below, so they can no longer
-									be undone.
+									be undone or counted in your realized gain.
 								</p>
 							)}
 						</>
@@ -323,6 +335,7 @@ export function HoldingEditDialog({
 													? `${trade.kind === 'buy' ? 'paid from' : 'proceeds to'} ${accountName(trade.accountId)}`
 													: 'holding only'}
 											</span>
+											<TradeGain trade={trade} />
 										</span>
 										{index === 0 && (
 											<Button

@@ -36,7 +36,8 @@ import {
 	computePortfolioSummary,
 	recordPurchase,
 	recordSale,
-	recordValuation
+	recordValuation,
+	totalRealizedGain
 } from '../domain/wealth/wealthEngine';
 import { INVESTMENT_TYPE_LABELS as TYPE_LABELS } from '../domain/wealth/investmentTypeLabels';
 import { todayLocalISO } from '../domain/shared/dateMath';
@@ -328,6 +329,7 @@ export function InvestmentsPage() {
 		holdings,
 		new Map(Object.entries(valuesWithSource))
 	);
+	const realized = totalRealizedGain(holdings);
 
 	return (
 		<div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
@@ -445,6 +447,18 @@ export function InvestmentsPage() {
 								{formatPercent(portfolioSummary.totalGainLossPercent)})
 							</span>
 						</div>
+						{realized !== null && (
+							<p className="mt-1 text-sm text-muted-foreground">
+								Realized {realized >= 0 ? 'gain' : 'loss'} on sales{' '}
+								<span
+									className={`font-mono ${
+										realized >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'
+									}`}
+								>
+									{formatMoney(Math.abs(realized))}
+								</span>
+							</p>
+						)}
 						{Object.keys(portfolioSummary.byType).length > 1 && (
 							<SegmentedBar
 								className="mt-4"

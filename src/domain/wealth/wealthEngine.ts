@@ -872,6 +872,28 @@ export async function recordValuation(
 	return InvestmentValuationRepository.update(key, sameDay.id, { value: input.value });
 }
 
+/**
+ * What a sale made or lost: its proceeds less the share of the cost basis the sold units carried,
+ * worked out as `recordSale` does. Null for a purchase, and for a sale recorded without a price.
+ */
+export function realizedGain(
+	trade: Pick<InvestmentTrade, 'kind' | 'units' | 'amount' | 'before'>
+): number | null {
+	if (trade.kind !== 'sell' || trade.amount === null) return null;
+	const { units = 0, costBasis } = trade.before;
+	const remainingCost = units > 0 ? Math.round((costBasis * (units - trade.units)) / units) : 0;
+	return trade.amount - (costBasis - remainingCost);
+}
+
+/** Realized gain over every priced sale of `holdings`; null when there has been none. */
+export function totalRealizedGain(holdings: Pick<InvestmentHolding, 'trades'>[]): number | null {
+	const gains = holdings
+		.flatMap((holding) => holding.trades ?? [])
+		.map(realizedGain)
+		.filter((gain): gain is number => gain !== null);
+	return gains.length > 0 ? gains.reduce((sum, gain) => sum + gain, 0) : null;
+}
+
 export interface PortfolioTypeSummary {
 	currentValue: number;
 	invested: number;
